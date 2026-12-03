@@ -1,0 +1,132 @@
+[
+  {
+    "id": "lsa_001",
+    "category": "Linux",
+    "question": "在 systemd 中，哪個指令用來查詢特定服務的系統日誌？",
+    "options": [
+      "systemctl log",
+      "journalctl -u",
+      "dmesg -u",
+      "cat /var/log/unit"
+    ],
+    "answer": 2,
+    "explanation": "journalctl -u <service> 可專門過濾並檢視指定 systemd unit 的日誌。"
+  },
+  {
+    "id": "lsa_002",
+    "category": "Linux",
+    "question": "在 Linux 中，哪個指令可以顯示目前所在的工作目錄完整路徑？",
+    "options": [
+      "ls",
+      "pwd",
+      "cd",
+      "whoami"
+    ],
+    "answer": 2,
+    "explanation": "pwd（Print Working Directory）會印出目前工作目錄的絕對路徑。"
+  },
+  {
+    "id": "lsa_003",
+    "category": "Linux",
+    "question": "使用 ufw 防火牆時，哪個指令可以開放 HTTP 的 80 Port？",
+    "options": [
+      "sudo ufw open 80",
+      "sudo ufw enable 80/tcp",
+      "sudo ufw allow 80/tcp",
+      "sudo ufw permit http"
+    ],
+    "answer": 3,
+    "explanation": "ufw 使用 allow 來放行連接埠，例如 sudo ufw allow 80/tcp。"
+  },
+  {
+    "id": "lsa_004",
+    "category": "Linux",
+    "question": "在 systemd 服務設定檔中，哪個參數用來限制服務的最大記憶體用量？",
+    "options": [
+      "MaxRAM=300M",
+      "MemoryMax=300M",
+      "LimitMem=300M",
+      "RamQuota=300M"
+    ],
+    "answer": 2,
+    "explanation": "systemd cgroups v2 使用 MemoryMax= 來設定服務可使用的記憶體上限。"
+  },
+  {
+    "id": "lsa_005",
+    "category": "Linux",
+    "question": "哪個指令可以強制終止一個無回應的行程（傳送 SIGKILL 訊號）？",
+    "options": [
+      "kill -9 <PID>",
+      "kill -1 <PID>",
+      "stop -f <PID>",
+      "halt <PID>"
+    ],
+    "answer": 1,
+    "explanation": "訊號 9（SIGKILL）會由核心立即強制終止行程，無法被程式攔截。"
+  },
+  {
+    "id": "gen_001",
+    "category": "綜合常識",
+    "question": "Raspberry Pi 3 Model B 的內建記憶體（RAM）容量是多少？",
+    "options": [
+      "512 MB",
+      "1 GB",
+      "2 GB",
+      "4 GB"
+    ],
+    "answer": 2,
+    "explanation": "Raspberry Pi 3 Model B 配備 1GB LPDDR2 RAM，因此適合使用無桌面的 OS Lite。"
+  },
+  {
+    "id": "gen_002",
+    "category": "綜合常識",
+    "question": "HTTP 通訊協定預設使用的 TCP 連接埠（Port）是哪一個？",
+    "options": [
+      "22",
+      "53",
+      "80",
+      "443"
+    ],
+    "answer": 3,
+    "explanation": "HTTP 預設使用 80 Port，HTTPS 為 443，SSH 為 22，DNS 為 53。"
+  },
+  {
+    "id": "gen_003",
+    "category": "綜合常識",
+    "question": "下列哪個 IP 位址屬於區域網路專用的私有 IP（Private IP）？",
+    "options": [
+      "8.8.8.8",
+      "1.1.1.1",
+      "192.168.4.1",
+      "140.112.8.116"
+    ],
+    "answer": 3,
+    "explanation": "192.168.0.0/16 是 RFC 1918 定義的私有 IP 網段，常用於區域網路與熱點。"
+  },
+  {
+    "id": "gen_004",
+    "category": "綜合常識",
+    "question": "在網路連線中，負責自動分配 IP 位址給連上 Wi-Fi 裝置的協定是什麼？",
+    "options": [
+      "DHCP",
+      "SSH",
+      "SMTP",
+      "FTP"
+    ],
+    "answer": 1,
+    "explanation": "DHCP（Dynamic Host Configuration Protocol）負責自動派發 IP、子網路遮罩與閘道設定。"
+  },
+  {
+    "id": "gen_005",
+    "category": "綜合常識",
+    "question": "SQLite 資料庫的資料通常是儲存在哪裡？",
+    "options": [
+      "獨立的雲端資料庫伺服器",
+      "本機磁碟上的單一檔案",
+      "只存在瀏覽器的 Cookie 中",
+      "只存在 CPU 快取中"
+    ],
+    "answer": 2,
+    "explanation": "SQLite 是無伺服器的嵌入式資料庫，整個資料庫就存放在本機單一檔案中。"
+  }
+]
