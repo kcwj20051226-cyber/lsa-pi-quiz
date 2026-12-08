@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import random
+import socket
 import sqlite3
 import time
 import uuid
@@ -12,7 +14,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from flask import Flask, jsonify, request
+import qrcode
+from flask import Flask, Response, jsonify, redirect, render_template, request, url_for
 
 from app.db import BASE_DIR, get_connection, init_db
 
@@ -70,15 +73,61 @@ def _auto_advance_if_expired(conn: sqlite3.Connection, session: sqlite3.Row) -> 
 init_db()
 
 
+def _detect_lan_ip() -> str | None:
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("192.168.4.1", 80))
+            ip = s.getsockname()[0]
+            if ip and not ip.startswith("127."):
+                return ip
+    except OSError:
+        return None
+    return None
+
+
+def _get_join_url() -> str:
+    public_url = os.environ.get("QUIZ_PUBLIC_URL", "").strip().rstrip("/")
+    if public_url:
+        return f"{public_url}/play"
+
+    host = request.host
+    scheme = request.scheme
+    if host.startswith("127.0.0.1") or host.startswith("localhost"):
+        lan_ip = _detect_lan_ip()
+        if lan_ip:
+            port = host.split(":")[1] if ":" in host else ""
+            host = f"{lan_ip}:{port}" if port else lan_ip
+    return f"{scheme}://{host}/play"
+
+
 @app.get("/")
 def index():
-    return jsonify(
-        {
-            "app": "LSA-Pi-Quiz",
-            "status": "running",
-            "message": "Phase 1 API ready. Phase 2 will add host/player web pages.",
-        }
-    )
+    return redirect(url_for("player_page"))
+
+
+@app.get("/host")
+def host_page():
+    return render_template("host.html")
+
+
+@app.get("/play")
+def player_page():
+    return render_template("player.html")
+
+
+@app.get("/api/join-info")
+def join_info():
+    return jsonify({"join_url": _get_join_url()})
+
+
+@app.get("/api/qr.png")
+def qr_png():
+    join_url = _get_join_url()
+    img = qrcode.make(join_url)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    buf.seek(0)
+    return Response(buf.getvalue(), mimetype="image/png")
 
 
 @app.get("/api/health")

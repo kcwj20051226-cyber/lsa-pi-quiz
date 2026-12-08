@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>主持人控制台｜LSA 知識搶答競技場</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div id="offline-banner" class="offline-banner hidden">
+    ⚠️ 服務暫時離線，等待系統自動恢復中…（分數與進度已保存）
+  </div>
+
+  <header class="topbar">
+    <div class="brand">LSA 知識搶答競技場（主持人端）</div>
+    <div class="topbar-meta">
+      <span id="session-badge" class="badge">尚無進行中場次</span>
+      <button id="btn-toggle-new" class="btn btn-secondary">＋ 開新場次</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- New Session Setup Panel -->
+    <section id="new-session-panel" class="card hidden">
+      <h2>建立新比賽場次</h2>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="sel-category">題庫分類</label>
+          <select id="sel-category">
+            <option value="all">全部題庫</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="sel-count">題數</label>
+          <select id="sel-count">
+            <option value="5" selected>5 題（Demo 推薦）</option>
+            <option value="10">10 題</option>
+            <option value="3">3 題（快速測試）</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="sel-duration">每題作答秒數</label>
+          <select id="sel-duration">
+            <option value="10" selected>10 秒</option>
+            <option value="15">15 秒</option>
+            <option value="30">30 秒</option>
+          </select>
+        </div>
+        <button id="btn-create-session" class="btn btn-success btn-lg">建立大廳</button>
+      </div>
+      <div id="create-error" class="error-msg hidden"></div>
+    </section>
+
+    <!-- Empty State -->
+    <section id="view-empty" class="card">
+      <h2>歡迎來到 LSA 知識搶答競技場</h2>
+      <p class="muted" style="margin-bottom: 16px;">
+        請先點擊下方按鈕建立比賽大廳，產生 QR Code 讓玩家手機掃碼加入。
+      </p>
+      <button id="btn-empty-create" class="btn btn-success btn-lg">建立新場次</button>
+    </section>
+
+    <!-- Lobby View -->
+    <section id="view-lobby" class="card hidden">
+      <div class="lobby-grid">
+        <div class="qr-box">
+          <img id="qr-img" src="/api/qr.png" alt="加入搶答 QR Code" />
+          <div style="font-weight: 700; margin-bottom: 4px;">手機掃碼加入搶答</div>
+          <div id="join-url-text" class="join-url">載入網址中…</div>
+        </div>
+        <div>
+          <h2>遊戲大廳等待中</h2>
+          <p class="muted">
+            目前題庫：<strong id="lobby-category">-</strong> ｜ 共 <strong id="lobby-rounds">-</strong> 題 ｜ 每題 <strong id="lobby-duration">-</strong> 秒
+          </p>
+          <h3 style="margin-top: 20px;">已加入玩家（<span id="lobby-player-count">0</span> 人）</h3>
+          <div id="lobby-players" class="player-chips"></div>
+          <div style="margin-top: 28px;">
+            <button id="btn-start-game" class="btn btn-success btn-lg">🚀 開始比賽</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Question & Reveal View -->
+    <section id="view-round" class="card hidden">
+      <div class="round-header">
+        <span id="round-counter">第 1 / 5 題</span>
+        <span id="timer-text">剩餘 10.0 秒</span>
+      </div>
+      <div class="timer-track">
+        <div id="timer-fill" class="timer-fill" style="width: 100%;"></div>
+      </div>
+
+      <div id="question-text" class="question-text">載入題目中…</div>
+      <div id="options-container" class="options-grid"></div>
+
+      <div id="explanation-box" class="explanation-box hidden"></div>
+
+      <div class="status-bar">
+        <div>
+          <span id="answered-summary" class="badge">已鎖定：0 / 0 人</span>
+          <span id="answered-names" class="muted" style="margin-left: 8px;"></span>
+        </div>
+        <button id="btn-next-step" class="btn btn-lg">提早公布答案</button>
+      </div>
+    </section>
+
+    <!-- Reveal Leaderboard -->
+    <section id="view-leaderboard" class="card hidden">
+      <h3>🏆 即時排行榜</h3>
+      <ul id="leaderboard-list" class="leaderboard-list"></ul>
+    </section>
+
+    <!-- Finished View -->
+    <section id="view-finished" class="card hidden">
+      <div class="champion-box">
+        <div style="font-size: 1.2rem; font-weight: 700;">🎉 比賽結束！本場冠軍 🎉</div>
+        <div id="champion-name" class="champion-name">-</div>
+        <div id="champion-score" class="muted" style="font-size: 1.2rem;">-</div>
+      </div>
+      <h3>最終完整排名</h3>
+      <ul id="final-leaderboard" class="leaderboard-list"></ul>
+      <div style="margin-top: 24px; text-align: center;">
+        <button id="btn-play-again" class="btn btn-success btn-lg">再開一場新比賽</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/host.js"></script>
+</body>
+</html>

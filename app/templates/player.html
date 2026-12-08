@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>玩家搶答｜LSA 知識搶答競技場</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div id="offline-banner" class="offline-banner hidden">
+    ⚠️ 服務暫時離線，等待恢復中…（恢復後將自動續接）
+  </div>
+
+  <header class="topbar">
+    <div class="brand">LSA 搶答玩家端</div>
+    <div id="player-header-badge" class="badge hidden">-</div>
+  </header>
+
+  <main class="container-narrow">
+    <!-- No Active Session -->
+    <section id="p-view-nosession" class="card">
+      <h2>等待主持人開場</h2>
+      <p class="muted">目前還沒有進行中的比賽場次，請稍候，主持人建立大廳後畫面會自動更新。</p>
+    </section>
+
+    <!-- Join View -->
+    <section id="p-view-join" class="card hidden">
+      <h2>加入搶答競技場</h2>
+      <p class="muted" style="margin-bottom: 16px;">輸入你的暱稱即可免註冊開玩！</p>
+      <div class="form-group" style="margin-bottom: 14px;">
+        <label for="input-nickname">你的暱稱</label>
+        <input id="input-nickname" type="text" maxlength="20" placeholder="例如：小明" autocomplete="off" />
+      </div>
+      <button id="btn-join" class="btn btn-success btn-lg btn-block">加入比賽</button>
+      <div id="join-error" class="error-msg hidden"></div>
+    </section>
+
+    <!-- Lobby Waiting View -->
+    <section id="p-view-lobby" class="card hidden" style="text-align: center;">
+      <h2>✅ 已加入大廳！</h2>
+      <p id="lobby-welcome" style="font-size: 1.2rem; font-weight: 700; margin: 12px 0;"></p>
+      <p class="muted">請看大螢幕，等待主持人點擊「開始比賽」…</p>
+    </section>
+
+    <!-- Question View -->
+    <section id="p-view-question" class="card hidden">
+      <div class="round-header">
+        <span id="p-round-counter">第 1 / 5 題</span>
+        <span id="p-timer-text">10.0 秒</span>
+      </div>
+      <div class="timer-track">
+        <div id="p-timer-fill" class="timer-fill" style="width: 100%;"></div>
+      </div>
+
+      <div id="p-question-text" style="font-size: 1.2rem; font-weight: 700; margin-bottom: 16px;"></div>
+
+      <div id="p-options" class="options-grid"></div>
+
+      <div id="p-locked-banner" class="result-banner result-wait hidden" style="margin-top: 16px;">
+        🔒 已鎖定答案！等待其他玩家與公布正解…
+      </div>
+    </section>
+
+    <!-- Reveal View -->
+    <section id="p-view-reveal" class="card hidden">
+      <div id="p-result-banner" class="result-banner"></div>
+      <div id="p-explanation" class="explanation-box hidden"></div>
+      <div style="margin-top: 18px; display: flex; justify-content: space-between; font-size: 1.15rem; font-weight: 700;">
+        <span>目前總分：<span id="p-total-score" style="color: #facc15;">0</span> 分</span>
+        <span>目前名次：第 <span id="p-rank" style="color: #38bdf8;">-</span> 名</span>
+      </div>
+      <p class="muted" style="margin-top: 12px; text-align: center;">等待主持人進入下一題…</p>
+    </section>
+
+    <!-- Finished View -->
+    <section id="p-view-finished" class="card hidden" style="text-align: center;">
+      <h2>🏁 比賽結束！</h2>
+      <div style="font-size: 2rem; font-weight: 900; color: #facc15; margin: 14px 0;" id="p-final-rank">-</div>
+      <div style="font-size: 1.3rem; font-weight: 700; margin-bottom: 20px;" id="p-final-score">-</div>
+      <p class="muted">感謝參與！主持人開新場次時，畫面會自動帶你重新加入。</p>
+    </section>
+  </main>
+
+  <script src="/static/player.js"></script>
+</body>
+</html>
