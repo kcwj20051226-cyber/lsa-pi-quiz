@@ -1,0 +1,9 @@
+[Unit]
+Description=Backup LSA-Pi-Quiz SQLite database safely
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=quizapp
+Group=quizapp
+ExecStart=/bin/bash -c 'mkdir -p /var/backups/lsa-quiz && if [ -f /opt/lsa-pi-quiz/data/quiz.db ]; then TS=$(date +%%Y%%m%%d_%%H%%M%%S); sqlite3 /opt/lsa-pi-quiz/data/quiz.db ".backup /var/backups/lsa-quiz/quiz_${TS}.db"; ls -1t /var/backups/lsa-quiz/quiz_*.db | tail -n +15 | xargs -r rm -f; fi'

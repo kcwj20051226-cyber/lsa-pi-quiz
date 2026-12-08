@@ -1,0 +1,29 @@
+[Unit]
+Description=LSA-Pi-Quiz Flask/Gunicorn Game Server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=quizapp
+Group=quizapp
+WorkingDirectory=/opt/lsa-pi-quiz
+Environment="PYTHONUNBUFFERED=1"
+Environment="QUIZ_DB_PATH=/opt/lsa-pi-quiz/data/quiz.db"
+Environment="QUIZ_PUBLIC_URL=http://192.168.4.1"
+ExecStart=/opt/lsa-pi-quiz/.venv/bin/gunicorn --workers 2 --threads 2 --bind 127.0.0.1:5000 --access-logfile - --error-logfile - app.app:app
+
+# High availability & resource protection for Raspberry Pi 3B (1GB RAM)
+Restart=on-failure
+RestartSec=2
+MemoryMax=300M
+CPUQuota=80%
+
+# Basic service hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/lsa-pi-quiz/data
+
+[Install]
+WantedBy=multi-user.target
