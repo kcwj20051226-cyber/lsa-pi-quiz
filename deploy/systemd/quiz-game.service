@@ -8,6 +8,7 @@ Type=simple
 User=quizapp
 Group=quizapp
 WorkingDirectory=/opt/lsa-pi-quiz
+Environment="HOME=/tmp"
 Environment="PYTHONUNBUFFERED=1"
 Environment="QUIZ_DB_PATH=/opt/lsa-pi-quiz/data/quiz.db"
 Environment="QUIZ_PUBLIC_URL=http://192.168.4.1"
