@@ -37,6 +37,12 @@ from app.db import (
 from app import race as race_engine
 
 app = Flask(__name__)
+ASSET_VERSION = "5b.1"
+
+
+@app.context_processor
+def inject_asset_version():
+    return {"asset_version": ASSET_VERSION}
 
 
 def _utc_now_iso() -> str:
@@ -399,7 +405,7 @@ def join_session():
             return jsonify({"error": "no_active_session"}), 404
 
         if session["status"] == "finished":
-            return jsonify({"error": "session_finished"}), 400
+            return jsonify({"error": "session_finished", "message": "本場比賽已結束"}), 400
 
         existing = conn.execute(
             "SELECT * FROM players WHERE session_id = ? AND nickname = ?",
@@ -414,6 +420,17 @@ def join_session():
                     "score": existing["score"],
                     "rejoined": True,
                 }
+            )
+
+        if session["game_mode"] == "race" and session["status"] != "lobby":
+            return (
+                jsonify(
+                    {
+                        "error": "race_already_started",
+                        "message": "本場大富翁已開始，請等待下一場加入！",
+                    }
+                ),
+                400,
             )
 
         player_id = uuid.uuid4().hex[:8]

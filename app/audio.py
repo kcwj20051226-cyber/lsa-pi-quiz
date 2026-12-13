@@ -151,6 +151,7 @@ class AudioQueueWorker:
     def _play_wav_sync(self, wav_path: str) -> None:
         aplay = shutil.which("aplay")
         if not aplay:
+            print(f"[Audio][Local] play_sound -> {Path(wav_path).name}", flush=True)
             return
 
         device = _detect_alsa_device()
@@ -173,6 +174,7 @@ class AudioQueueWorker:
         espeak = shutil.which("espeak-ng")
         aplay = shutil.which("aplay")
         if not espeak or not aplay:
+            print(f"[TTS][Local] {text}", flush=True)
             return
 
         device = _detect_alsa_device()
