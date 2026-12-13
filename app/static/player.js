@@ -137,7 +137,8 @@
     }
 
     const me = data.me;
-    badge.textContent = `${me.nickname}｜${me.score} 分`;
+    const streakText = me.streak >= 2 ? ` 🔥${me.streak}連勝` : "";
+    badge.textContent = `${me.nickname}｜${me.score} 分${streakText}`;
     badge.classList.remove("hidden");
 
     if (s.status === "lobby") {
@@ -197,7 +198,14 @@
         banner.innerHTML = `<h3>⏰ 時間到，本題未作答</h3><p>+0 分</p>`;
       } else if (me.last_answer.is_correct) {
         banner.className = "result-banner result-correct";
-        banner.innerHTML = `<h3>🎉 答對了！</h3><p style="font-size: 1.4rem; font-weight: 900;">+${me.last_answer.score_earned} 分</p>`;
+        let comboHtml = "";
+        if (me.streak >= 2) {
+          const hotClass = me.streak >= 3 ? " combo-hot" : "";
+          const label =
+            me.streak >= 3 ? `🔥 ${me.streak} 連勝 SUPER COMBO！` : `🔥 ${me.streak} 連勝！`;
+          comboHtml = `<div class="combo-banner${hotClass}">${label}</div>`;
+        }
+        banner.innerHTML = `<h3>🎉 答對了！</h3><p style="font-size: 1.4rem; font-weight: 900;">+${me.last_answer.score_earned} 分</p>${comboHtml}`;
       } else {
         banner.className = "result-banner result-wrong";
         banner.innerHTML = `<h3>❌ 答錯了</h3><p>你選了 ${LETTERS[me.last_answer.choice - 1]}，+0 分</p>`;

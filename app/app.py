@@ -17,6 +17,7 @@ from typing import Any
 import qrcode
 from flask import Flask, Response, jsonify, redirect, render_template, request, url_for
 
+from app.audio import VALID_SOUNDS, audio_player
 from app.db import BASE_DIR, get_connection, init_db
 
 app = Flask(__name__)
@@ -67,6 +68,43 @@ def _auto_advance_if_expired(conn: sqlite3.Connection, session: sqlite3.Row) -> 
         if refreshed is not None:
             return refreshed
     return session
+
+
+def _compute_streaks(
+    conn: sqlite3.Connection,
+    session_id: str,
+    current_round: int,
+    status: str,
+) -> dict[str, int]:
+    """Compute each player's current consecutive-correct streak from SQLite."""
+    rows = conn.execute(
+        """
+        SELECT player_id, round_id, is_correct
+        FROM answers
+        WHERE session_id = ?
+        ORDER BY round_id ASC
+        """,
+        (session_id,),
+    ).fetchall()
+
+    by_player: dict[str, dict[int, int]] = {}
+    for r in rows:
+        by_player.setdefault(r["player_id"], {})[int(r["round_id"])] = int(r["is_correct"])
+
+    streaks: dict[str, int] = {}
+    for pid, round_map in by_player.items():
+        if status in ("reveal", "finished") or current_round in round_map:
+            last_round = current_round
+        else:
+            last_round = max(0, current_round - 1)
+        streak = 0
+        for rnd in range(1, last_round + 1):
+            if round_map.get(rnd) == 1:
+                streak += 1
+            else:
+                streak = 0
+        streaks[pid] = streak
+    return streaks
 
 
 # Ensure SQLite schema exists when imported (including under Gunicorn)
@@ -133,6 +171,32 @@ def qr_png():
 @app.get("/api/health")
 def health():
     return jsonify({"status": "ok", "timestamp": _utc_now_iso()})
+
+
+@app.get("/api/audio/status")
+def audio_status():
+    return jsonify(audio_player.status())
+
+
+@app.post("/api/audio/test")
+def audio_test():
+    payload = request.get_json(silent=True) or {}
+    sound = str(payload.get("sound", "correct")).strip() or "correct"
+    if sound not in VALID_SOUNDS:
+        return jsonify({"error": "invalid_sound", "valid": list(VALID_SOUNDS)}), 400
+    queued = audio_player.play_sound(sound, force=True)
+    return jsonify({"ok": queued, "sound": sound, "status": audio_player.status()})
+
+
+@app.post("/api/audio/mute")
+def audio_mute():
+    payload = request.get_json(silent=True) or {}
+    if "muted" in payload:
+        muted = bool(payload["muted"])
+    else:
+        muted = not audio_player.is_muted()
+    audio_player.set_muted(muted)
+    return jsonify({"ok": True, "muted": muted})
 
 
 @app.get("/api/categories")
@@ -301,6 +365,11 @@ def host_next():
             (new_status, new_round, started_at, session["id"]),
         )
 
+    if new_status == "question":
+        audio_player.play_sound("tick")
+    elif new_status == "finished":
+        audio_player.play_sound("finish")
+
     return jsonify(
         {
             "session_id": session["id"],
@@ -417,6 +486,10 @@ def submit_answer():
         updated_player = conn.execute(
             "SELECT score FROM players WHERE id = ?", (player["id"],)
         ).fetchone()
+        streaks = _compute_streaks(conn, session["id"], round_id, "question")
+        current_streak = streaks.get(player["id"], 0)
+
+    audio_player.play_sound("correct" if is_correct else "wrong")
 
     return jsonify(
         {
@@ -428,6 +501,7 @@ def submit_answer():
             "is_correct": bool(is_correct),
             "score_earned": score_earned,
             "total_score": int(updated_player["score"]),
+            "streak": current_streak,
         }
     )
 
@@ -441,7 +515,7 @@ def get_state():
     with get_connection() as conn:
         session = _get_session(conn, session_id)
         if session is None:
-            return jsonify({"has_session": False})
+            return jsonify({"has_session": False, "audio_muted": audio_player.is_muted()})
 
         session = _auto_advance_if_expired(conn, session)
         status = session["status"]
@@ -459,12 +533,15 @@ def get_state():
             (session["id"],),
         ).fetchall()
 
+        streaks = _compute_streaks(conn, session["id"], current_round, status)
+
         leaderboard = [
             {
                 "rank": idx + 1,
                 "player_id": p["id"],
                 "nickname": p["nickname"],
                 "score": int(p["score"]),
+                "streak": streaks.get(p["id"], 0),
             }
             for idx, p in enumerate(players)
         ]
@@ -505,6 +582,7 @@ def get_state():
                         "nickname": item["nickname"],
                         "score": item["score"],
                         "rank": item["rank"],
+                        "streak": item["streak"],
                         "answered_current_round": my_ans is not None,
                         "last_answer": (
                             {
@@ -522,6 +600,7 @@ def get_state():
     return jsonify(
         {
             "has_session": True,
+            "audio_muted": audio_player.is_muted(),
             "session": {
                 "id": session["id"],
                 "category": session["category"],

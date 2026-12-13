@@ -454,3 +454,57 @@ select:focus {
   font-weight: 600;
   margin-top: 8px;
 }
+
+.btn-sm {
+  padding: 8px 14px;
+  font-size: 0.9rem;
+}
+
+/* Combo Streak Badges & Lightweight CSS Animations */
+@keyframes comboPop {
+  0% { transform: scale(0.75); opacity: 0.5; }
+  60% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes comboGlow {
+  0%, 100% { box-shadow: 0 0 8px rgba(249, 115, 22, 0.55); }
+  50% { box-shadow: 0 0 18px rgba(250, 204, 21, 0.9); }
+}
+
+.combo-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 10px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #fff;
+  background: linear-gradient(135deg, #f97316, #ef4444);
+  animation: comboPop 0.35s ease-out, comboGlow 1.6s ease-in-out infinite;
+  vertical-align: middle;
+}
+
+.combo-badge.combo-hot {
+  background: linear-gradient(135deg, #facc15, #f97316, #dc2626);
+  color: #0f172a;
+}
+
+.combo-banner {
+  margin-top: 10px;
+  display: inline-block;
+  padding: 6px 16px;
+  border-radius: 999px;
+  font-size: 1.05rem;
+  font-weight: 900;
+  color: #fff;
+  background: linear-gradient(135deg, #f97316, #dc2626);
+  animation: comboPop 0.4s ease-out, comboGlow 1.5s ease-in-out infinite;
+}
+
+.combo-banner.combo-hot {
+  background: linear-gradient(135deg, #fde047, #f97316, #ef4444);
+  color: #0f172a;
+}

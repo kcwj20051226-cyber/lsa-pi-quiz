@@ -16,14 +16,15 @@ if [[ $EUID -ne 0 ]]; then
   exit 1
 fi
 
-echo "==> [1/7] 安裝系統相依套件 (python3-venv, nginx, ufw, sqlite3)..."
+echo "==> [1/7] 安裝系統相依套件 (python3-venv, nginx, ufw, sqlite3, alsa-utils, espeak-ng)..."
 apt-get update -y
-apt-get install -y python3-venv python3-pip nginx ufw sqlite3 rsync
+apt-get install -y python3-venv python3-pip nginx ufw sqlite3 rsync alsa-utils espeak-ng
 
-echo "==> [2/7] 建立低權限系統帳號 (${APP_USER})..."
+echo "==> [2/7] 建立低權限系統帳號 (${APP_USER}) 並加入 audio 群組..."
 if ! id -u "${APP_USER}" >/dev/null 2>&1; then
   useradd --system --no-create-home --shell /usr/sbin/nologin "${APP_USER}"
 fi
+usermod -aG audio "${APP_USER}"
 
 echo "==> [3/7] 同步專案程式到 ${APP_DIR}..."
 mkdir -p "${APP_DIR}" "${BACKUP_DIR}"
@@ -46,7 +47,8 @@ fi
 sudo -u "${APP_USER}" "${APP_DIR}/.venv/bin/python" -m pip install --upgrade pip
 sudo -u "${APP_USER}" "${APP_DIR}/.venv/bin/python" -m pip install -r "${APP_DIR}/requirements.txt"
 
-echo "==> [5/7] 安裝並啟用 systemd 服務與定時備份..."
+echo "==> [5/7] 設定 3.5mm 音訊輸出並啟用 systemd 服務與定時備份..."
+bash "${APP_DIR}/deploy/setup_audio.sh" || true
 cp "${APP_DIR}/deploy/systemd/quiz-game.service" /etc/systemd/system/quiz-game.service
 cp "${APP_DIR}/deploy/systemd/quiz-backup.service" /etc/systemd/system/quiz-backup.service
 cp "${APP_DIR}/deploy/systemd/quiz-backup.timer" /etc/systemd/system/quiz-backup.timer

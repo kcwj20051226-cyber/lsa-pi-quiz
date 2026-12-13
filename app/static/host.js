@@ -6,7 +6,10 @@
 
   const offlineBanner = $("offline-banner");
   const sessionBadge = $("session-badge");
+  const btnTestAudio = $("btn-test-audio");
+  const btnToggleMute = $("btn-toggle-mute");
   const newSessionPanel = $("new-session-panel");
+  let audioMuted = false;
   const selCategory = $("sel-category");
   const selCount = $("sel-count");
   const selDuration = $("sel-duration");
@@ -93,6 +96,52 @@
     }
   }
 
+  function updateMuteButton(muted) {
+    audioMuted = Boolean(muted);
+    btnToggleMute.textContent = audioMuted ? "🔇 已靜音" : "🔊 音效開";
+  }
+
+  async function testAudio() {
+    btnTestAudio.disabled = true;
+    const orig = btnTestAudio.textContent;
+    btnTestAudio.textContent = "🔊 播放中…";
+    try {
+      const res = await fetch("/api/audio/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sound: "correct" }),
+      });
+      if (res.ok) {
+        btnTestAudio.textContent = "✅ 已送出音效";
+      } else {
+        btnTestAudio.textContent = "⚠️ 測試失敗";
+      }
+    } catch (_) {
+      setOffline(true);
+    } finally {
+      setTimeout(() => {
+        btnTestAudio.textContent = orig;
+        btnTestAudio.disabled = false;
+      }, 900);
+    }
+  }
+
+  async function toggleMute() {
+    try {
+      const res = await fetch("/api/audio/mute", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ muted: !audioMuted }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        updateMuteButton(data.muted);
+      }
+    } catch (_) {
+      setOffline(true);
+    }
+  }
+
   function renderLeaderboard(ulEl, list) {
     ulEl.innerHTML = "";
     if (!list.length) {
@@ -102,8 +151,14 @@
     list.forEach((p) => {
       const li = document.createElement("li");
       li.className = "lb-item";
+      let comboHtml = "";
+      if (p.streak >= 2) {
+        const hotClass = p.streak >= 3 ? " combo-hot" : "";
+        const label = p.streak >= 3 ? `🔥 ${p.streak} 連勝 COMBO` : `🔥 ${p.streak} 連勝`;
+        comboHtml = `<span class="combo-badge${hotClass}">${label}</span>`;
+      }
       li.innerHTML = `
-        <span><span class="lb-rank">#${p.rank}</span>${escapeHtml(p.nickname)}</span>
+        <span><span class="lb-rank">#${p.rank}</span>${escapeHtml(p.nickname)}${comboHtml}</span>
         <span class="lb-score">${p.score} 分</span>
       `;
       ulEl.appendChild(li);
@@ -119,6 +174,10 @@
   }
 
   function renderState(data) {
+    if (typeof data.audio_muted === "boolean") {
+      updateMuteButton(data.audio_muted);
+    }
+
     if (!data.has_session) {
       currentSessionId = null;
       sessionBadge.textContent = "尚無進行中場次";
@@ -248,6 +307,8 @@
   }
 
   // Event bindings
+  btnTestAudio.addEventListener("click", testAudio);
+  btnToggleMute.addEventListener("click", toggleMute);
   $("btn-toggle-new").addEventListener("click", () => {
     newSessionPanel.classList.toggle("hidden");
   });
