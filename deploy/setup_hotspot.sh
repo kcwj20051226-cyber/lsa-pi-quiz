@@ -13,9 +13,11 @@ if [[ $EUID -ne 0 ]]; then
   exit 1
 fi
 
-echo "==> [1/5] 安裝 hostapd 與 dnsmasq..."
-apt-get update -y
-apt-get install -y hostapd dnsmasq
+echo "==> [1/5] 檢查並安裝 hostapd 與 dnsmasq..."
+if ! command -v hostapd >/dev/null 2>&1 || ! command -v dnsmasq >/dev/null 2>&1; then
+  apt-get update -y
+  apt-get install -y hostapd dnsmasq
+fi
 
 echo "==> [2/5] 解除 rfkill Wi-Fi 軟鎖並設定靜態 IP 192.168.4.1/24..."
 rfkill unblock wifi || true
@@ -28,7 +30,8 @@ if systemctl is-active --quiet NetworkManager; then
 [keyfile]
 unmanaged-devices=interface-name:wlan0
 EOF
-  systemctl reload NetworkManager || true
+  nmcli device set wlan0 managed no 2>/dev/null || true
+  systemctl restart NetworkManager || true
 
   cat >/etc/systemd/system/quiz-ap-ip.service <<'EOF'
 [Unit]
@@ -72,7 +75,16 @@ if [[ -f /etc/dnsmasq.conf && ! -f /etc/dnsmasq.conf.orig ]]; then
 fi
 cp "${APP_DIR}/deploy/hotspot/dnsmasq.conf" /etc/dnsmasq.conf
 
-echo "==> [4/5] 啟用 hostapd 與 dnsmasq 開機自啟..."
+echo "==> [4/5] 啟用 hostapd、dnsmasq 並優化 SSH Wi-Fi QoS..."
+mkdir -p /etc/ssh/sshd_config.d
+cat >/etc/ssh/sshd_config.d/99-lsa-qos.conf <<'EOF'
+# Prevent Broadcom brcmfmac AP from dropping DSCP-marked SSH packets
+IPQoS cs0 cs0
+EOF
+if sshd -t 2>/dev/null; then
+  systemctl reload ssh 2>/dev/null || systemctl reload sshd 2>/dev/null || true
+fi
+
 systemctl unmask hostapd
 systemctl enable hostapd dnsmasq
 systemctl restart hostapd
