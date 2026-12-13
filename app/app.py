@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import csv
+import hmac
 import io
 import json
 import os
@@ -11,35 +13,111 @@ import sqlite3
 import time
 import uuid
 from datetime import datetime, timezone
-from pathlib import Path
+from functools import wraps
 from typing import Any
 
 import qrcode
-from flask import Flask, Response, jsonify, redirect, render_template, request, url_for
+from flask import (
+    Flask,
+    Response,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    session as flask_session,
+    url_for,
+)
 
 from app.audio import VALID_SOUNDS, audio_player
-from app.db import BASE_DIR, get_connection, init_db
+from app.db import (
+    get_connection,
+    get_or_create_secret_key,
+    init_db,
+)
 
 app = Flask(__name__)
-
-DEFAULT_QUESTIONS_PATH = BASE_DIR / "data" / "questions.json"
 
 
 def _utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _get_host_password() -> str:
+    return os.environ.get("QUIZ_HOST_PASSWORD", "lsa2026")
+
+
+def _row_to_question(row: sqlite3.Row) -> dict[str, Any]:
+    return {
+        "id": row["id"],
+        "category": row["category"],
+        "question": row["question"],
+        "options": [row["option_1"], row["option_2"], row["option_3"], row["option_4"]],
+        "answer": int(row["answer"]),
+        "explanation": row["explanation"] or "",
+    }
+
+
 def load_questions() -> list[dict[str, Any]]:
-    path = Path(os.environ.get("QUIZ_QUESTIONS_PATH", DEFAULT_QUESTIONS_PATH))
-    with path.open("r", encoding="utf-8") as f:
-        data = json.load(f)
-    if not isinstance(data, list) or not data:
-        raise ValueError("questions.json must be a non-empty list")
-    return data
+    with get_connection() as conn:
+        rows = conn.execute(
+            "SELECT * FROM questions ORDER BY created_at ASC, id ASC"
+        ).fetchall()
+    return [_row_to_question(r) for r in rows]
 
 
 def get_question_map() -> dict[str, dict[str, Any]]:
     return {q["id"]: q for q in load_questions()}
+
+
+def _parse_answer_choice(raw: Any) -> int | None:
+    s = str(raw if raw is not None else "").strip().upper()
+    mapping = {"1": 1, "2": 2, "3": 3, "4": 4, "A": 1, "B": 2, "C": 3, "D": 4}
+    return mapping.get(s)
+
+
+def _validate_question_payload(payload: dict[str, Any]) -> tuple[dict[str, Any] | None, str | None]:
+    category = str(payload.get("category", "")).strip() or "未分類"
+    question = str(payload.get("question", "")).strip()
+    options = payload.get("options")
+    if isinstance(options, list) and len(options) == 4:
+        opts = [str(o).strip() for o in options]
+    else:
+        opts = [
+            str(payload.get("option_a", payload.get("option_1", ""))).strip(),
+            str(payload.get("option_b", payload.get("option_2", ""))).strip(),
+            str(payload.get("option_c", payload.get("option_3", ""))).strip(),
+            str(payload.get("option_d", payload.get("option_4", ""))).strip(),
+        ]
+    answer = _parse_answer_choice(payload.get("answer"))
+    explanation = str(payload.get("explanation", "")).strip()
+
+    if not question:
+        return None, "題目內容不可為空"
+    if any(not o for o in opts):
+        return None, "A、B、C、D 四個選項都必須填寫"
+    if answer is None:
+        return None, "正確答案必須為 1~4 或 A~D"
+
+    return (
+        {
+            "category": category,
+            "question": question,
+            "options": opts,
+            "answer": answer,
+            "explanation": explanation,
+        },
+        None,
+    )
+
+
+def require_host_auth(fn):
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        if not flask_session.get("host_authed"):
+            return jsonify({"error": "unauthorized", "message": "請先輸入主持人密碼登入"}), 401
+        return fn(*args, **kwargs)
+
+    return wrapper
 
 
 def _get_session(conn: sqlite3.Connection, session_id: str | None = None) -> sqlite3.Row | None:
@@ -56,14 +134,30 @@ def _remaining_seconds(session: sqlite3.Row, now: float | None = None) -> float:
     return max(0.0, float(session["round_duration"]) - elapsed)
 
 
+def _play_reveal_sound(conn: sqlite3.Connection, session_id: str, round_id: int) -> None:
+    """Play correct.wav if at least one player answered right; else wrong.wav."""
+    row = conn.execute(
+        """
+        SELECT COUNT(*) AS c
+        FROM answers
+        WHERE session_id = ? AND round_id = ? AND is_correct = 1
+        """,
+        (session_id, round_id),
+    ).fetchone()
+    has_correct = row is not None and int(row["c"]) > 0
+    audio_player.play_sound("correct" if has_correct else "wrong")
+
+
 def _auto_advance_if_expired(conn: sqlite3.Connection, session: sqlite3.Row) -> sqlite3.Row:
     """Transition question -> reveal automatically once the timer expires."""
     if session["status"] == "question" and _remaining_seconds(session) <= 0.0:
-        conn.execute(
+        cur = conn.execute(
             "UPDATE sessions SET status = 'reveal' WHERE id = ? AND status = 'question'",
             (session["id"],),
         )
         conn.commit()
+        if cur.rowcount == 1:
+            _play_reveal_sound(conn, session["id"], int(session["current_round"]))
         refreshed = conn.execute("SELECT * FROM sessions WHERE id = ?", (session["id"],)).fetchone()
         if refreshed is not None:
             return refreshed
@@ -109,6 +203,7 @@ def _compute_streaks(
 
 # Ensure SQLite schema exists when imported (including under Gunicorn)
 init_db()
+app.secret_key = get_or_create_secret_key()
 
 
 def _detect_lan_ip() -> str | None:
@@ -146,6 +241,11 @@ def index():
 @app.get("/host")
 def host_page():
     return render_template("host.html")
+
+
+@app.get("/host/questions")
+def host_questions_page():
+    return render_template("questions.html")
 
 
 @app.get("/play")
@@ -356,14 +456,16 @@ def host_next():
         else:
             return jsonify({"error": "session_already_finished", "status": "finished"}), 400
 
-        conn.execute(
+        cur = conn.execute(
             """
             UPDATE sessions
             SET status = ?, current_round = ?, round_started_at = ?
-            WHERE id = ?
+            WHERE id = ? AND status = ?
             """,
-            (new_status, new_round, started_at, session["id"]),
+            (new_status, new_round, started_at, session["id"], status),
         )
+        if cur.rowcount == 1 and new_status == "reveal":
+            _play_reveal_sound(conn, session["id"], new_round)
 
     if new_status == "question":
         audio_player.play_sound("tick")
@@ -489,7 +591,8 @@ def submit_answer():
         streaks = _compute_streaks(conn, session["id"], round_id, "question")
         current_streak = streaks.get(player["id"], 0)
 
-    audio_player.play_sound("correct" if is_correct else "wrong")
+    # Neutral lock-in sound so early answers never spoil correctness for other players
+    audio_player.play_sound("lock")
 
     return jsonify(
         {
@@ -561,16 +664,17 @@ def get_state():
 
         question_payload = None
         if current_round > 0 and current_round <= len(question_ids):
-            raw_q = q_map[question_ids[current_round - 1]]
-            question_payload = {
-                "id": raw_q["id"],
-                "category": raw_q["category"],
-                "question": raw_q["question"],
-                "options": raw_q["options"],
-            }
-            if status in ("reveal", "finished"):
-                question_payload["answer"] = raw_q["answer"]
-                question_payload["explanation"] = raw_q["explanation"]
+            raw_q = q_map.get(question_ids[current_round - 1])
+            if raw_q is not None:
+                question_payload = {
+                    "id": raw_q["id"],
+                    "category": raw_q["category"],
+                    "question": raw_q["question"],
+                    "options": raw_q["options"],
+                }
+                if status in ("reveal", "finished"):
+                    question_payload["answer"] = raw_q["answer"]
+                    question_payload["explanation"] = raw_q["explanation"]
 
         me_payload = None
         if player_id:
@@ -618,6 +722,268 @@ def get_state():
             "me": me_payload,
         }
     )
+
+
+# ---------------------------------------------------------------------------
+# Phase 5A-2: Host Auth & Question Bank Management (CRUD + CSV Import)
+# ---------------------------------------------------------------------------
+
+
+@app.get("/api/admin/auth")
+def admin_auth_status():
+    return jsonify({"authenticated": bool(flask_session.get("host_authed"))})
+
+
+@app.post("/api/admin/login")
+def admin_login():
+    payload = request.get_json(silent=True) or {}
+    password = str(payload.get("password", ""))
+    if hmac.compare_digest(password, _get_host_password()):
+        flask_session["host_authed"] = True
+        return jsonify({"ok": True, "authenticated": True})
+    return jsonify({"ok": False, "error": "invalid_password", "message": "主持人密碼錯誤"}), 401
+
+
+@app.post("/api/admin/logout")
+def admin_logout():
+    flask_session.pop("host_authed", None)
+    return jsonify({"ok": True, "authenticated": False})
+
+
+@app.get("/api/admin/questions")
+@require_host_auth
+def admin_list_questions():
+    items = load_questions()
+    counts: dict[str, int] = {}
+    for q in items:
+        cat = q["category"]
+        counts[cat] = counts.get(cat, 0) + 1
+    return jsonify({"total": len(items), "categories": counts, "questions": items})
+
+
+@app.post("/api/admin/questions")
+@require_host_auth
+def admin_create_question():
+    payload = request.get_json(silent=True) or {}
+    clean, err = _validate_question_payload(payload)
+    if err or clean is None:
+        return jsonify({"error": "validation_error", "message": err}), 400
+
+    qid = f"q_{uuid.uuid4().hex[:8]}"
+    now_iso = _utc_now_iso()
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO questions (
+                id, category, question, option_1, option_2, option_3, option_4,
+                answer, explanation, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                qid,
+                clean["category"],
+                clean["question"],
+                clean["options"][0],
+                clean["options"][1],
+                clean["options"][2],
+                clean["options"][3],
+                clean["answer"],
+                clean["explanation"],
+                now_iso,
+            ),
+        )
+    return jsonify({"ok": True, "question": {"id": qid, **clean}}), 201
+
+
+@app.put("/api/admin/questions/<qid>")
+@require_host_auth
+def admin_update_question(qid: str):
+    payload = request.get_json(silent=True) or {}
+    clean, err = _validate_question_payload(payload)
+    if err or clean is None:
+        return jsonify({"error": "validation_error", "message": err}), 400
+
+    with get_connection() as conn:
+        cur = conn.execute(
+            """
+            UPDATE questions
+            SET category = ?, question = ?, option_1 = ?, option_2 = ?,
+                option_3 = ?, option_4 = ?, answer = ?, explanation = ?
+            WHERE id = ?
+            """,
+            (
+                clean["category"],
+                clean["question"],
+                clean["options"][0],
+                clean["options"][1],
+                clean["options"][2],
+                clean["options"][3],
+                clean["answer"],
+                clean["explanation"],
+                qid,
+            ),
+        )
+        if cur.rowcount == 0:
+            return jsonify({"error": "not_found", "message": "找不到該題目"}), 404
+
+    return jsonify({"ok": True, "question": {"id": qid, **clean}})
+
+
+@app.delete("/api/admin/questions/<qid>")
+@require_host_auth
+def admin_delete_question(qid: str):
+    with get_connection() as conn:
+        cur = conn.execute("DELETE FROM questions WHERE id = ?", (qid,))
+        if cur.rowcount == 0:
+            return jsonify({"error": "not_found", "message": "找不到該題目"}), 404
+    return jsonify({"ok": True, "deleted_id": qid})
+
+
+@app.get("/api/admin/questions/template.csv")
+@require_host_auth
+def admin_download_csv_template():
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(
+        ["category", "question", "option_a", "option_b", "option_c", "option_d", "answer", "explanation"]
+    )
+    writer.writerow(
+        [
+            "Linux",
+            "哪個指令可以即時檢視系統記憶體使用量？",
+            "free -h",
+            "mkdir -m",
+            "touch -r",
+            "chmod 777",
+            "A",
+            "free -h 可用人類易讀格式（MB/GB）顯示 RAM 與 Swap 使用狀況。",
+        ]
+    )
+    writer.writerow(
+        [
+            "綜合常識",
+            "LSA-Quiz-Arena 離線熱點的預設樹莓派閘道 IP 是？",
+            "10.0.0.1",
+            "192.168.4.1",
+            "172.16.0.1",
+            "127.0.0.1",
+            "2",
+            "hostapd + dnsmasq 將 wlan0 靜態 IP 設定為 192.168.4.1。",
+        ]
+    )
+    csv_bytes = buf.getvalue().encode("utf-8-sig")
+    return Response(
+        csv_bytes,
+        mimetype="text/csv; charset=utf-8",
+        headers={"Content-Disposition": "attachment; filename=lsa_quiz_template.csv"},
+    )
+
+
+@app.post("/api/admin/questions/import")
+@require_host_auth
+def admin_import_csv():
+    upload = request.files.get("file")
+    mode = str(request.form.get("mode", "append")).strip().lower()
+    if mode not in ("append", "replace"):
+        return jsonify({"error": "invalid_mode", "message": "匯入模式僅支援 append 或 replace"}), 400
+    if upload is None or not upload.filename:
+        return jsonify({"error": "missing_file", "message": "請選擇要上傳的 CSV 檔案"}), 400
+
+    raw_bytes = upload.read()
+    if not raw_bytes:
+        return jsonify({"error": "empty_file", "message": "上傳的 CSV 檔案是空的"}), 400
+
+    # Decode UTF-8 with BOM (Excel UTF-8 CSV) first, then fallback to Big5/CP950
+    text: str | None = None
+    for enc in ("utf-8-sig", "utf-8", "cp950"):
+        try:
+            text = raw_bytes.decode(enc)
+            break
+        except UnicodeDecodeError:
+            continue
+    if text is None:
+        return jsonify({"error": "encoding_error", "message": "無法辨識檔案編碼，請存成 UTF-8 CSV"}), 400
+
+    reader = csv.DictReader(io.StringIO(text))
+    if not reader.fieldnames:
+        return jsonify({"error": "missing_header", "message": "CSV 缺少標題列"}), 400
+
+    # Normalize header names (strip spaces/BOM, lowercase)
+    normalized_fields = [f.strip().lstrip("\ufeff").lower() for f in reader.fieldnames if f]
+    required_cols = {"question", "option_a", "option_b", "option_c", "option_d", "answer"}
+    missing_cols = sorted(required_cols - set(normalized_fields))
+    if missing_cols:
+        return (
+            jsonify(
+                {
+                    "error": "missing_columns",
+                    "message": f"CSV 缺少必要欄位：{', '.join(missing_cols)}",
+                }
+            ),
+            400,
+        )
+
+    parsed_rows: list[dict[str, Any]] = []
+    errors: list[str] = []
+    for line_no, raw_row in enumerate(reader, start=2):
+        norm = {
+            (k.strip().lstrip("\ufeff").lower() if k else ""): (v or "").strip()
+            for k, v in raw_row.items()
+        }
+        # Skip completely blank lines
+        if not any(norm.values()):
+            continue
+        clean, err = _validate_question_payload(norm)
+        if err or clean is None:
+            errors.append(f"第 {line_no} 列：{err}")
+        else:
+            parsed_rows.append(clean)
+
+    if errors:
+        return (
+            jsonify(
+                {
+                    "ok": False,
+                    "error": "row_validation_failed",
+                    "message": f"共有 {len(errors)} 列格式錯誤，本次未寫入資料庫",
+                    "errors": errors[:20],
+                }
+            ),
+            400,
+        )
+
+    if not parsed_rows:
+        return jsonify({"error": "no_valid_rows", "message": "CSV 檔案中沒有可匯入的題目列"}), 400
+
+    now_iso = _utc_now_iso()
+    with get_connection() as conn:
+        if mode == "replace":
+            conn.execute("DELETE FROM questions")
+        for item in parsed_rows:
+            qid = f"q_{uuid.uuid4().hex[:8]}"
+            conn.execute(
+                """
+                INSERT INTO questions (
+                    id, category, question, option_1, option_2, option_3, option_4,
+                    answer, explanation, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    qid,
+                    item["category"],
+                    item["question"],
+                    item["options"][0],
+                    item["options"][1],
+                    item["options"][2],
+                    item["options"][3],
+                    item["answer"],
+                    item["explanation"],
+                    now_iso,
+                ),
+            )
+        total = conn.execute("SELECT COUNT(*) AS c FROM questions").fetchone()["c"]
+
+    return jsonify({"ok": True, "imported": len(parsed_rows), "mode": mode, "total": int(total)})
 
 
 if __name__ == "__main__":

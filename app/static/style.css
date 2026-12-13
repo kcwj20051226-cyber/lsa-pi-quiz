@@ -508,3 +508,94 @@ select:focus {
   background: linear-gradient(135deg, #fde047, #f97316, #ef4444);
   color: #0f172a;
 }
+
+/* Question Manager UI (Phase 5A-2) */
+input[type="password"],
+input[type="file"],
+textarea {
+  background: var(--bg);
+  color: var(--text);
+  border: 2px solid var(--surface-2);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 1rem;
+  font-family: inherit;
+  outline: none;
+  width: 100%;
+}
+
+input[type="password"]:focus,
+textarea:focus {
+  border-color: var(--accent);
+}
+
+.btn-danger {
+  background: #dc2626;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #b91c1c;
+}
+
+.success-msg {
+  color: #86efac;
+  font-weight: 600;
+  margin-top: 10px;
+}
+
+.q-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+@media (max-width: 640px) {
+  .q-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.q-table-wrap {
+  overflow-x: auto;
+  margin-top: 12px;
+}
+
+.q-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.q-table th,
+.q-table td {
+  padding: 12px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  text-align: left;
+  vertical-align: top;
+}
+
+.q-table th {
+  color: var(--muted);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.q-actions {
+  display: flex;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.q-opts-preview {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 12px;
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-top: 6px;
+}
+
+.q-opt-ans {
+  color: #4ade80;
+  font-weight: 700;
+}

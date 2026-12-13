@@ -21,7 +21,7 @@ from app.generate_sounds import SOUNDS_DIR, generate_all_sounds
 
 logger = logging.getLogger(__name__)
 
-VALID_SOUNDS = ("correct", "wrong", "tick", "finish")
+VALID_SOUNDS = ("correct", "wrong", "tick", "lock", "finish")
 MUTE_SETTING_KEY = "audio_muted"
 
 

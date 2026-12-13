@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>題庫管理｜LSA 知識搶答競技場</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">📝 題庫管理中心</div>
+    <div class="topbar-meta">
+      <a href="/host" class="btn btn-secondary btn-sm" style="text-decoration: none;">← 返回主持人控制台</a>
+      <button id="btn-logout" class="btn btn-danger btn-sm hidden">登出</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Login Card -->
+    <section id="auth-card" class="card" style="max-width: 440px; margin: 40px auto;">
+      <h2>🔒 主持人驗證</h2>
+      <p class="muted" style="margin-bottom: 16px;">
+        為避免現場玩家誤改題庫，請輸入主持人密碼登入。
+      </p>
+      <div class="form-group" style="margin-bottom: 14px;">
+        <label for="input-password">主持人密碼</label>
+        <input id="input-password" type="password" placeholder="請輸入密碼（預設 lsa2026）" autocomplete="current-password" />
+      </div>
+      <button id="btn-login" class="btn btn-success btn-block">登入題庫管理</button>
+      <div id="login-error" class="error-msg hidden"></div>
+    </section>
+
+    <!-- Main Management Area -->
+    <div id="admin-area" class="hidden">
+      <!-- CSV Import Card -->
+      <section class="card">
+        <div class="status-bar" style="margin-top: 0; margin-bottom: 12px;">
+          <h2 style="margin-bottom: 0;">📥 CSV 批次匯入</h2>
+          <a href="/api/admin/questions/template.csv" class="btn btn-secondary btn-sm" style="text-decoration: none;">
+            ⬇️ 下載 CSV 範例檔（Excel 相容）
+          </a>
+        </div>
+        <p class="muted" style="margin-bottom: 14px;">
+          支援 Windows Excel 匯出的 UTF-8（含 BOM）與 Big5 CSV；欄位為 <code>category, question, option_a, option_b, option_c, option_d, answer (1~4 或 A~D), explanation</code>。
+        </p>
+        <div class="form-row">
+          <div class="form-group" style="flex: 2;">
+            <label for="input-csv-file">選擇 CSV 檔案</label>
+            <input id="input-csv-file" type="file" accept=".csv,text/csv" />
+          </div>
+          <div class="form-group">
+            <label for="sel-import-mode">匯入模式</label>
+            <select id="sel-import-mode">
+              <option value="append" selected>追加匯入（保留現有題目）</option>
+              <option value="replace">覆蓋現有題庫（先清空再匯入）</option>
+            </select>
+          </div>
+          <button id="btn-import-csv" class="btn btn-success">開始匯入</button>
+        </div>
+        <div id="csv-feedback" class="hidden"></div>
+      </section>
+
+      <!-- Add / Edit Question Form -->
+      <section class="card">
+        <h2 id="form-title">➕ 新增題目</h2>
+        <input id="edit-qid" type="hidden" />
+        <div class="form-row" style="margin-bottom: 12px;">
+          <div class="form-group" style="max-width: 240px;">
+            <label for="q-category">分類標籤</label>
+            <input id="q-category" type="text" placeholder="例如：Linux、綜合常識" value="Linux" />
+          </div>
+          <div class="form-group" style="max-width: 180px;">
+            <label for="q-answer">正確答案</label>
+            <select id="q-answer">
+              <option value="1">A（第 1 選項）</option>
+              <option value="2">B（第 2 選項）</option>
+              <option value="3">C（第 3 選項）</option>
+              <option value="4">D（第 4 選項）</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom: 12px;">
+          <label for="q-text">題目內容</label>
+          <textarea id="q-text" rows="2" placeholder="輸入題幹…"></textarea>
+        </div>
+        <div class="q-grid-2" style="margin-bottom: 12px;">
+          <div class="form-group">
+            <label for="q-opt-a">選項 A</label>
+            <input id="q-opt-a" type="text" placeholder="選項 A" />
+          </div>
+          <div class="form-group">
+            <label for="q-opt-b">選項 B</label>
+            <input id="q-opt-b" type="text" placeholder="選項 B" />
+          </div>
+          <div class="form-group">
+            <label for="q-opt-c">選項 C</label>
+            <input id="q-opt-c" type="text" placeholder="選項 C" />
+          </div>
+          <div class="form-group">
+            <label for="q-opt-d">選項 D</label>
+            <input id="q-opt-d" type="text" placeholder="選項 D" />
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom: 14px;">
+          <label for="q-explanation">答案解析（選填）</label>
+          <input id="q-explanation" type="text" placeholder="揭曉答案時顯示的簡短說明…" />
+        </div>
+        <div style="display: flex; gap: 10px;">
+          <button id="btn-save-q" class="btn btn-success">💾 儲存題目</button>
+          <button id="btn-cancel-edit" class="btn btn-secondary hidden">取消編輯</button>
+        </div>
+        <div id="form-feedback" class="hidden"></div>
+      </section>
+
+      <!-- Question List Card -->
+      <section class="card">
+        <div class="status-bar" style="margin-top: 0; margin-bottom: 12px;">
+          <h2 style="margin-bottom: 0;">📚 目前題庫（共 <span id="q-total">0</span> 題）</h2>
+          <select id="filter-category" style="max-width: 220px;">
+            <option value="all">全部分類</option>
+          </select>
+        </div>
+        <div class="q-table-wrap">
+          <table class="q-table">
+            <thead>
+              <tr>
+                <th>分類</th>
+                <th>題目與選項</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="q-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/static/questions.js"></script>
+</body>
+</html>

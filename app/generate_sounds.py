@@ -73,12 +73,17 @@ def generate_all_sounds(target_dir: Path = SOUNDS_DIR) -> dict[str, Path]:
     wrong_path = target_dir / "wrong.wav"
     _write_wav(wrong_path, wrong_samples)
 
-    # 3. tick.wav: crisp short countdown click (980Hz, 55ms)
+    # 3. tick.wav: crisp short countdown/start click (980Hz, 55ms)
     tick_samples = _tone(980.0, 0.055, 0.42, 28.0)
     tick_path = target_dir / "tick.wav"
     _write_wav(tick_path, tick_samples)
 
-    # 4. finish.wav: cheerful victory fanfare
+    # 4. lock.wav: neutral soft pop when a player locks in an answer (no spoiler)
+    lock_samples = _tone(660.0, 0.065, 0.38, 22.0)
+    lock_path = target_dir / "lock.wav"
+    _write_wav(lock_path, lock_samples)
+
+    # 5. finish.wav: cheerful victory fanfare
     finish_samples = (
         _tone(523.25, 0.11, 0.45, 4.0)
         + _tone(659.25, 0.11, 0.45, 4.0)
@@ -92,6 +97,7 @@ def generate_all_sounds(target_dir: Path = SOUNDS_DIR) -> dict[str, Path]:
         "correct": correct_path,
         "wrong": wrong_path,
         "tick": tick_path,
+        "lock": lock_path,
         "finish": finish_path,
     }
 

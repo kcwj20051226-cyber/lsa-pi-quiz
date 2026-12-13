@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import json
 import os
+import secrets
 import sqlite3
+from datetime import datetime, timezone
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_DB_PATH = BASE_DIR / "data" / "quiz.db"
+DEFAULT_QUESTIONS_JSON = BASE_DIR / "data" / "questions.json"
 
 
 def get_db_path() -> Path:
@@ -73,8 +77,88 @@ def init_db() -> None:
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS questions (
+                id TEXT PRIMARY KEY,
+                category TEXT NOT NULL DEFAULT '未分類',
+                question TEXT NOT NULL,
+                option_1 TEXT NOT NULL,
+                option_2 TEXT NOT NULL,
+                option_3 TEXT NOT NULL,
+                option_4 TEXT NOT NULL,
+                answer INTEGER NOT NULL CHECK (answer BETWEEN 1 AND 4),
+                explanation TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL
+            );
             """
         )
+    seed_questions_if_empty()
+
+
+def seed_questions_if_empty() -> int:
+    """Seed SQLite questions table from data/questions.json when table is empty."""
+    json_path = Path(os.environ.get("QUIZ_QUESTIONS_PATH", DEFAULT_QUESTIONS_JSON))
+    with get_connection() as conn:
+        count = conn.execute("SELECT COUNT(*) AS c FROM questions").fetchone()["c"]
+        if count > 0 or not json_path.exists():
+            return 0
+        try:
+            items = json.loads(json_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return 0
+        if not isinstance(items, list):
+            return 0
+
+        now_iso = datetime.now(timezone.utc).isoformat()
+        inserted = 0
+        for item in items:
+            opts = item.get("options") or []
+            if len(opts) != 4:
+                continue
+            qid = str(item.get("id") or f"seed_{inserted + 1:03d}")
+            ans = int(item.get("answer", 1))
+            if ans not in (1, 2, 3, 4):
+                continue
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO questions (
+                    id, category, question, option_1, option_2, option_3, option_4,
+                    answer, explanation, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    qid,
+                    str(item.get("category") or "未分類").strip() or "未分類",
+                    str(item.get("question") or "").strip(),
+                    str(opts[0]).strip(),
+                    str(opts[1]).strip(),
+                    str(opts[2]).strip(),
+                    str(opts[3]).strip(),
+                    ans,
+                    str(item.get("explanation") or "").strip(),
+                    now_iso,
+                ),
+            )
+            inserted += 1
+        return inserted
+
+
+def get_or_create_secret_key() -> str:
+    """Ensure all Gunicorn workers share the same Flask session secret key."""
+    env_key = os.environ.get("QUIZ_SECRET_KEY", "").strip()
+    if env_key:
+        return env_key
+    with get_connection() as conn:
+        row = conn.execute("SELECT value FROM settings WHERE key = 'flask_secret_key'").fetchone()
+        if row is not None and row["value"]:
+            return str(row["value"])
+        new_key = secrets.token_hex(32)
+        conn.execute(
+            "INSERT OR IGNORE INTO settings (key, value) VALUES ('flask_secret_key', ?)",
+            (new_key,),
+        )
+        row2 = conn.execute("SELECT value FROM settings WHERE key = 'flask_secret_key'").fetchone()
+        return str(row2["value"]) if row2 is not None else new_key
 
 
 def get_setting(key: str, default: str = "") -> str:
