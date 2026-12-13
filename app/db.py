@@ -38,6 +38,7 @@ def init_db() -> None:
             """
             CREATE TABLE IF NOT EXISTS sessions (
                 id TEXT PRIMARY KEY,
+                game_mode TEXT NOT NULL DEFAULT 'quiz',
                 category TEXT NOT NULL,
                 status TEXT NOT NULL DEFAULT 'lobby',
                 current_round INTEGER NOT NULL DEFAULT 0,
@@ -90,8 +91,48 @@ def init_db() -> None:
                 explanation TEXT NOT NULL DEFAULT '',
                 created_at TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS race_state (
+                session_id TEXT PRIMARY KEY,
+                board_json TEXT NOT NULL,
+                turn_order_json TEXT NOT NULL,
+                current_turn_idx INTEGER NOT NULL DEFAULT 0,
+                phase TEXT NOT NULL DEFAULT 'awaiting_roll',
+                last_roll INTEGER,
+                last_roll_player_id TEXT,
+                last_event_json TEXT,
+                active_question_id TEXT,
+                question_started_at REAL,
+                question_duration INTEGER NOT NULL DEFAULT 20,
+                used_question_ids_json TEXT NOT NULL DEFAULT '[]',
+                leader_id TEXT,
+                sprint_announced_json TEXT NOT NULL DEFAULT '[]',
+                logs_json TEXT NOT NULL DEFAULT '[]',
+                winner_id TEXT,
+                FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
+            );
+
+            CREATE TABLE IF NOT EXISTS race_players (
+                session_id TEXT NOT NULL,
+                player_id TEXT NOT NULL,
+                position INTEGER NOT NULL DEFAULT 0,
+                color TEXT NOT NULL,
+                skip_next INTEGER NOT NULL DEFAULT 0,
+                turn_order INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (session_id, player_id),
+                FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE,
+                FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE CASCADE
+            );
             """
         )
+        # Backwards-compatible migration for existing Pi quiz.db
+        cols = {
+            r["name"] for r in conn.execute("PRAGMA table_info(sessions)").fetchall()
+        }
+        if "game_mode" not in cols:
+            conn.execute(
+                "ALTER TABLE sessions ADD COLUMN game_mode TEXT NOT NULL DEFAULT 'quiz'"
+            )
     seed_questions_if_empty()
 
 

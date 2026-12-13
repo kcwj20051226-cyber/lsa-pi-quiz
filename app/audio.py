@@ -1,15 +1,15 @@
 """Non-blocking thread-safe audio playback queue for Raspberry Pi 3.5mm jack.
 
 Supports:
-- Local WAV sound effects via ALSA `aplay` (Phase 5A-1)
-- Reserved TTS speech interface via `espeak-ng` (Phase 5B)
+- Local WAV sound effects via ALSA `aplay` (Phase 5A-1 / 5A-2)
+- Offline TTS speech via `espeak-ng --stdout | aplay -D <device>` (Phase 5B)
 """
 
 from __future__ import annotations
 
+from collections import deque
 import logging
 import os
-import queue
 import shutil
 import subprocess
 import sys
@@ -23,6 +23,8 @@ logger = logging.getLogger(__name__)
 
 VALID_SOUNDS = ("correct", "wrong", "tick", "lock", "finish")
 MUTE_SETTING_KEY = "audio_muted"
+MAX_PENDING_TTS = 3
+MAX_QUEUE_ITEMS = 20
 
 
 def _detect_alsa_device() -> str | None:
@@ -43,11 +45,11 @@ def _detect_alsa_device() -> str | None:
 
 
 class AudioQueueWorker:
-    """Background daemon thread that plays queued audio items without blocking HTTP."""
+    """Background daemon thread that plays queued WAV/TTS items without blocking HTTP."""
 
     def __init__(self) -> None:
-        self._queue: queue.Queue[tuple[str, str, str]] = queue.Queue(maxsize=16)
-        self._lock = threading.Lock()
+        self._items: deque[tuple[str, str, str]] = deque()
+        self._cond = threading.Condition()
         self._worker: threading.Thread | None = None
         self._ensure_sounds()
 
@@ -59,13 +61,12 @@ class AudioQueueWorker:
         except Exception as exc:  # pragma: no cover - defensive
             logger.warning("Failed to generate WAV sounds: %s", exc)
 
-    def _ensure_worker(self) -> None:
-        with self._lock:
-            if self._worker is None or not self._worker.is_alive():
-                self._worker = threading.Thread(
-                    target=self._run, name="lsa-audio-worker", daemon=True
-                )
-                self._worker.start()
+    def _ensure_worker_locked(self) -> None:
+        if self._worker is None or not self._worker.is_alive():
+            self._worker = threading.Thread(
+                target=self._run, name="lsa-audio-worker", daemon=True
+            )
+            self._worker.start()
 
     def is_muted(self) -> bool:
         try:
@@ -90,28 +91,38 @@ class AudioQueueWorker:
             if not wav_path.exists():
                 return False
 
-        self._ensure_worker()
-        try:
-            self._queue.put_nowait(("wav", str(wav_path), ""))
-            return True
-        except queue.Full:
-            # Drop excess sounds gracefully so queue never grows unbounded
-            return False
+        with self._cond:
+            self._ensure_worker_locked()
+            if len(self._items) >= MAX_QUEUE_ITEMS:
+                self._items.popleft()
+            self._items.append(("wav", str(wav_path), ""))
+            self._cond.notify()
+        return True
 
-    def speak(self, text: str, lang: str = "zh", *, force: bool = False) -> bool:
-        """Reserved non-blocking TTS interface for Phase 5B (espeak-ng)."""
+    def speak(self, text: str, lang: str = "cmn", *, force: bool = False) -> bool:
+        """Enqueue offline TTS speech piped through ALSA aplay (non-blocking).
+
+        If more than MAX_PENDING_TTS speech items are already queued, drops the
+        oldest TTS item so live commentary never falls behind.
+        """
         cleaned = str(text or "").strip()
         if not cleaned:
             return False
         if not force and self.is_muted():
             return False
 
-        self._ensure_worker()
-        try:
-            self._queue.put_nowait(("tts", cleaned, lang))
-            return True
-        except queue.Full:
-            return False
+        with self._cond:
+            self._ensure_worker_locked()
+            tts_indices = [i for i, item in enumerate(self._items) if item[0] == "tts"]
+            while len(tts_indices) >= MAX_PENDING_TTS:
+                oldest_idx = tts_indices.pop(0)
+                del self._items[oldest_idx]
+                tts_indices = [i - 1 for i in tts_indices]
+            if len(self._items) >= MAX_QUEUE_ITEMS:
+                self._items.popleft()
+            self._items.append(("tts", cleaned, lang))
+            self._cond.notify()
+        return True
 
     def status(self) -> dict[str, object]:
         return {
@@ -125,7 +136,10 @@ class AudioQueueWorker:
 
     def _run(self) -> None:
         while True:
-            kind, payload, extra = self._queue.get()
+            with self._cond:
+                while not self._items:
+                    self._cond.wait()
+                kind, payload, extra = self._items.popleft()
             try:
                 if kind == "wav":
                     self._play_wav_sync(payload)
@@ -133,13 +147,10 @@ class AudioQueueWorker:
                     self._speak_sync(payload, extra)
             except Exception as exc:  # pragma: no cover - never kill worker thread
                 logger.warning("Audio worker error (%s): %s", kind, exc)
-            finally:
-                self._queue.task_done()
 
     def _play_wav_sync(self, wav_path: str) -> None:
         aplay = shutil.which("aplay")
         if not aplay:
-            # Gracefully skip on Windows or systems without alsa-utils
             return
 
         device = _detect_alsa_device()
@@ -160,17 +171,35 @@ class AudioQueueWorker:
 
     def _speak_sync(self, text: str, lang: str) -> None:
         espeak = shutil.which("espeak-ng")
-        if not espeak:
+        aplay = shutil.which("aplay")
+        if not espeak or not aplay:
             return
-        proc = subprocess.Popen(
-            [espeak, "-v", lang, "-s", "155", text],
+
+        device = _detect_alsa_device()
+        espeak_cmd = [espeak, "-v", lang, "-s", "160", "--stdout", text]
+        aplay_cmd = [aplay, "-q"]
+        if device:
+            aplay_cmd.extend(["-D", device])
+
+        p_tts = subprocess.Popen(
+            espeak_cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+        )
+        p_play = subprocess.Popen(
+            aplay_cmd,
+            stdin=p_tts.stdout,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
+        if p_tts.stdout is not None:
+            p_tts.stdout.close()
         try:
-            proc.wait(timeout=10)
+            p_play.wait(timeout=12)
+            p_tts.wait(timeout=2)
         except subprocess.TimeoutExpired:
-            proc.kill()
+            p_play.kill()
+            p_tts.kill()
 
 
 audio_player = AudioQueueWorker()

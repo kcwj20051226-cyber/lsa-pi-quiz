@@ -28,12 +28,19 @@
       <h2>建立新比賽場次</h2>
       <div class="form-row">
         <div class="form-group">
+          <label for="sel-mode">遊戲模式</label>
+          <select id="sel-mode">
+            <option value="quiz" selected>⚡ 經典搶答模式（Kahoot）</option>
+            <option value="race">🎲 衝刺大富翁（Race to the Finish）</option>
+          </select>
+        </div>
+        <div class="form-group">
           <label for="sel-category">題庫分類</label>
           <select id="sel-category">
             <option value="all">全部題庫</option>
           </select>
         </div>
-        <div class="form-group">
+        <div class="form-group" id="group-count">
           <label for="sel-count">題數</label>
           <select id="sel-count">
             <option value="5" selected>5 題（Demo 推薦）</option>
@@ -46,6 +53,7 @@
           <select id="sel-duration">
             <option value="10" selected>10 秒</option>
             <option value="15">15 秒</option>
+            <option value="20">20 秒（大富翁推薦）</option>
             <option value="30">30 秒</option>
           </select>
         </div>
@@ -72,9 +80,9 @@
           <div id="join-url-text" class="join-url">載入網址中…</div>
         </div>
         <div>
-          <h2>遊戲大廳等待中</h2>
+          <h2>遊戲大廳等待中 <span id="lobby-mode-badge" class="badge">⚡ 經典搶答</span></h2>
           <p class="muted">
-            目前題庫：<strong id="lobby-category">-</strong> ｜ 共 <strong id="lobby-rounds">-</strong> 題 ｜ 每題 <strong id="lobby-duration">-</strong> 秒
+            目前題庫：<strong id="lobby-category">-</strong> ｜ <span id="lobby-rounds-label">共 <strong id="lobby-rounds">-</strong> 題</span> ｜ 每題 <strong id="lobby-duration">-</strong> 秒
           </p>
           <h3 style="margin-top: 20px;">已加入玩家（<span id="lobby-player-count">0</span> 人）</h3>
           <div id="lobby-players" class="player-chips"></div>
@@ -113,6 +121,73 @@
     <section id="view-leaderboard" class="card hidden">
       <h3>🏆 即時排行榜</h3>
       <ul id="leaderboard-list" class="leaderboard-list"></ul>
+    </section>
+
+    <!-- Race to the Finish Board View (Phase 5B) -->
+    <section id="view-race" class="hidden">
+      <div class="card">
+        <div class="race-topbar">
+          <div class="race-turn-banner">
+            <div id="race-dice-box" class="race-dice-box">🎲</div>
+            <div>
+              <div id="race-turn-title">等待擲骰子…</div>
+              <div id="race-turn-sub" class="muted" style="font-size: 0.92rem;">先到第 30 格獲勝！</div>
+            </div>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button id="btn-race-host-roll" class="btn btn-secondary btn-sm">🎲 幫當前玩家代骰</button>
+            <button id="btn-race-skip" class="btn btn-secondary btn-sm">⏭️ 強制跳過回合</button>
+            <button id="btn-race-end" class="btn btn-danger btn-sm">🔄 結束本局回大廳</button>
+          </div>
+        </div>
+
+        <!-- Latest Event / Chance Card Banner -->
+        <div id="race-event-card" class="race-event-card hidden">
+          <div id="race-event-title" style="font-size: 1.2rem; font-weight: 800;"></div>
+          <div id="race-event-detail" style="margin-top: 4px;"></div>
+          <div id="race-event-exp" class="muted" style="margin-top: 6px; font-size: 0.9rem;"></div>
+        </div>
+
+        <!-- Active Question Challenge Panel -->
+        <div id="race-question-panel" class="card hidden" style="background: var(--bg); border: 2px solid #60a5fa;">
+          <div class="round-header">
+            <span id="race-q-header">❓ 問題格挑戰</span>
+            <span id="race-q-timer">20.0 秒</span>
+          </div>
+          <div class="timer-track">
+            <div id="race-q-fill" class="timer-fill" style="width: 100%;"></div>
+          </div>
+          <div id="race-q-text" class="question-text" style="font-size: 1.45rem; margin-bottom: 16px;"></div>
+          <div id="race-q-options" class="options-grid"></div>
+        </div>
+
+        <div class="race-layout">
+          <div>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; font-size: 0.85rem;">
+              <span class="badge">🚩 0 起點</span>
+              <span class="badge" style="background:#1d4ed8;">❓ 問題格（對+1／錯-2）</span>
+              <span class="badge" style="background:#7e22ce;">🃏 命運／機會格</span>
+              <span class="badge" style="background:#b45309;">🏁 30 終點</span>
+            </div>
+            <div id="race-board" class="race-board"></div>
+          </div>
+
+          <div>
+            <div class="card" style="padding: 16px; margin-bottom: 14px; background: var(--bg);">
+              <h3 style="font-size: 1rem;">🔄 行動順序</h3>
+              <div id="race-turn-strip" class="race-turn-strip"></div>
+            </div>
+            <div class="card" style="padding: 16px; margin-bottom: 14px; background: var(--bg);">
+              <h3 style="font-size: 1rem;">🏆 即時名次</h3>
+              <ul id="race-leaderboard" class="leaderboard-list"></ul>
+            </div>
+            <div class="card" style="padding: 16px; margin-bottom: 0; background: var(--bg);">
+              <h3 style="font-size: 1rem;">📢 即時播報紀錄</h3>
+              <ul id="race-log-list" class="race-log-list"></ul>
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- Finished View -->

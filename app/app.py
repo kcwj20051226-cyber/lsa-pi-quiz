@@ -34,6 +34,7 @@ from app.db import (
     get_or_create_secret_key,
     init_db,
 )
+from app import race as race_engine
 
 app = Flask(__name__)
 
@@ -281,6 +282,11 @@ def audio_status():
 @app.post("/api/audio/test")
 def audio_test():
     payload = request.get_json(silent=True) or {}
+    tts_text = str(payload.get("tts", "")).strip()
+    if tts_text:
+        queued = audio_player.speak(tts_text, lang="cmn", force=True)
+        return jsonify({"ok": queued, "tts": tts_text, "status": audio_player.status()})
+
     sound = str(payload.get("sound", "correct")).strip() or "correct"
     if sound not in VALID_SOUNDS:
         return jsonify({"error": "invalid_sound", "valid": list(VALID_SOUNDS)}), 400
@@ -312,9 +318,14 @@ def list_categories():
 @app.post("/api/session")
 def create_session():
     payload = request.get_json(silent=True) or {}
+    game_mode = str(payload.get("game_mode", "quiz")).strip().lower() or "quiz"
+    if game_mode not in ("quiz", "race"):
+        return jsonify({"error": "invalid_game_mode"}), 400
+
     category = str(payload.get("category", "all")).strip() or "all"
+    default_dur = 20 if game_mode == "race" else 10
     num_questions = int(payload.get("num_questions", 5))
-    round_duration = int(payload.get("round_duration", 10))
+    round_duration = int(payload.get("round_duration", default_dur))
 
     if num_questions < 1 or round_duration < 3:
         return jsonify({"error": "invalid_parameters"}), 400
@@ -328,8 +339,13 @@ def create_session():
     if not pool:
         return jsonify({"error": "no_questions_in_category", "category": category}), 400
 
-    selected = random.sample(pool, k=min(num_questions, len(pool)))
-    question_ids = [q["id"] for q in selected]
+    if game_mode == "race":
+        question_ids = [q["id"] for q in pool]
+        total_rounds = race_engine.FINISH_TILE
+    else:
+        selected = random.sample(pool, k=min(num_questions, len(pool)))
+        question_ids = [q["id"] for q in selected]
+        total_rounds = len(question_ids)
 
     session_id = uuid.uuid4().hex[:6].upper()
     created_at = _utc_now_iso()
@@ -338,14 +354,15 @@ def create_session():
         conn.execute(
             """
             INSERT INTO sessions (
-                id, category, status, current_round, total_rounds,
+                id, game_mode, category, status, current_round, total_rounds,
                 question_ids, round_started_at, round_duration, created_at
-            ) VALUES (?, ?, 'lobby', 0, ?, ?, NULL, ?, ?)
+            ) VALUES (?, ?, ?, 'lobby', 0, ?, ?, NULL, ?, ?)
             """,
             (
                 session_id,
+                game_mode,
                 category,
-                len(question_ids),
+                total_rounds,
                 json.dumps(question_ids),
                 round_duration,
                 created_at,
@@ -356,9 +373,10 @@ def create_session():
         jsonify(
             {
                 "session_id": session_id,
+                "game_mode": game_mode,
                 "category": category,
                 "status": "lobby",
-                "total_rounds": len(question_ids),
+                "total_rounds": total_rounds,
                 "round_duration": round_duration,
             }
         ),
@@ -430,6 +448,15 @@ def host_next():
         session = _get_session(conn, session_id)
         if session is None:
             return jsonify({"error": "no_active_session"}), 404
+
+        if session["game_mode"] == "race":
+            if session["status"] == "lobby":
+                try:
+                    result = race_engine.start_race(conn, session)
+                    return jsonify(result)
+                except ValueError as exc:
+                    return jsonify({"error": "cannot_start_race", "message": str(exc)}), 400
+            return jsonify({"error": "use_race_endpoints", "status": session["status"]}), 400
 
         session = _auto_advance_if_expired(conn, session)
         status = session["status"]
@@ -620,6 +647,63 @@ def get_state():
         if session is None:
             return jsonify({"has_session": False, "audio_muted": audio_player.is_muted()})
 
+        game_mode = session["game_mode"] if "game_mode" in session.keys() else "quiz"
+        if game_mode == "race":
+            race_payload = race_engine.build_race_state_payload(conn, session, player_id)
+            # Re-fetch session in case question timeout or finish updated status
+            session = _get_session(conn, session["id"]) or session
+            players = conn.execute(
+                """
+                SELECT id, nickname, score
+                FROM players
+                WHERE session_id = ?
+                ORDER BY joined_at ASC
+                """,
+                (session["id"],),
+            ).fetchall()
+            lobby_list = [
+                {
+                    "rank": idx + 1,
+                    "player_id": p["id"],
+                    "nickname": p["nickname"],
+                    "score": 0,
+                    "streak": 0,
+                }
+                for idx, p in enumerate(players)
+            ]
+            me_basic = None
+            if player_id:
+                for p in players:
+                    if p["id"] == player_id:
+                        me_basic = {
+                            "player_id": p["id"],
+                            "nickname": p["nickname"],
+                            "score": 0,
+                            "rank": 1,
+                            "streak": 0,
+                        }
+                        break
+            return jsonify(
+                {
+                    "has_session": True,
+                    "audio_muted": audio_player.is_muted(),
+                    "session": {
+                        "id": session["id"],
+                        "game_mode": "race",
+                        "category": session["category"],
+                        "status": session["status"],
+                        "current_round": int(session["current_round"]),
+                        "total_rounds": int(session["total_rounds"]),
+                        "round_duration": int(session["round_duration"]),
+                        "remaining_seconds": race_payload.get("question_remaining_seconds", 0.0),
+                    },
+                    "total_players": len(players),
+                    "leaderboard": race_payload.get("players", lobby_list) if race_payload.get("started") else lobby_list,
+                    "me": race_payload.get("me") or me_basic,
+                    "race": race_payload,
+                }
+            )
+
         session = _auto_advance_if_expired(conn, session)
         status = session["status"]
         current_round = int(session["current_round"])
@@ -707,6 +791,7 @@ def get_state():
             "audio_muted": audio_player.is_muted(),
             "session": {
                 "id": session["id"],
+                "game_mode": "quiz",
                 "category": session["category"],
                 "status": status,
                 "current_round": current_round,
@@ -984,6 +1069,85 @@ def admin_import_csv():
         total = conn.execute("SELECT COUNT(*) AS c FROM questions").fetchone()["c"]
 
     return jsonify({"ok": True, "imported": len(parsed_rows), "mode": mode, "total": int(total)})
+
+
+# ---------------------------------------------------------------------------
+# Phase 5B: Race to the Finish (30-Tile Monopoly) APIs
+# ---------------------------------------------------------------------------
+
+
+@app.post("/api/race/roll")
+def race_roll():
+    payload = request.get_json(silent=True) or {}
+    session_id = payload.get("session_id")
+    player_id = payload.get("player_id")
+    as_host = bool(payload.get("as_host", False))
+
+    with get_connection() as conn:
+        session = _get_session(conn, session_id)
+        if session is None or session["game_mode"] != "race":
+            return jsonify({"error": "no_active_race_session"}), 404
+        try:
+            res = race_engine.roll_dice(conn, session, player_id, as_host=as_host)
+            return jsonify(res)
+        except PermissionError as exc:
+            return jsonify({"error": "not_your_turn", "message": str(exc)}), 403
+        except (ValueError, LookupError) as exc:
+            return jsonify({"error": "cannot_roll", "message": str(exc)}), 400
+
+
+@app.post("/api/race/answer")
+def race_answer():
+    payload = request.get_json(silent=True) or {}
+    session_id = payload.get("session_id")
+    player_id = payload.get("player_id")
+    choice = payload.get("choice")
+
+    if not player_id or choice is None:
+        return jsonify({"error": "missing_required_fields"}), 400
+    try:
+        choice_int = int(choice)
+    except (TypeError, ValueError):
+        return jsonify({"error": "invalid_choice"}), 400
+
+    with get_connection() as conn:
+        session = _get_session(conn, session_id)
+        if session is None or session["game_mode"] != "race":
+            return jsonify({"error": "no_active_race_session"}), 404
+        try:
+            res = race_engine.answer_race_question(conn, session, str(player_id), choice_int)
+            return jsonify(res)
+        except PermissionError as exc:
+            return jsonify({"error": "not_your_turn", "message": str(exc)}), 403
+        except (ValueError, LookupError) as exc:
+            return jsonify({"error": "cannot_answer", "message": str(exc)}), 400
+
+
+@app.post("/api/race/skip")
+def race_skip():
+    payload = request.get_json(silent=True) or {}
+    session_id = payload.get("session_id")
+    with get_connection() as conn:
+        session = _get_session(conn, session_id)
+        if session is None or session["game_mode"] != "race":
+            return jsonify({"error": "no_active_race_session"}), 404
+        try:
+            res = race_engine.skip_turn(conn, session)
+            return jsonify(res)
+        except ValueError as exc:
+            return jsonify({"error": "cannot_skip", "message": str(exc)}), 400
+
+
+@app.post("/api/race/end")
+def race_end():
+    payload = request.get_json(silent=True) or {}
+    session_id = payload.get("session_id")
+    with get_connection() as conn:
+        session = _get_session(conn, session_id)
+        if session is None or session["game_mode"] != "race":
+            return jsonify({"error": "no_active_race_session"}), 404
+        res = race_engine.end_race(conn, session)
+        return jsonify(res)
 
 
 if __name__ == "__main__":

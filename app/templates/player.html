@@ -72,6 +72,45 @@
       <p class="muted" style="margin-top: 12px; text-align: center;">等待主持人進入下一題…</p>
     </section>
 
+    <!-- Race to the Finish Player View (Phase 5B) -->
+    <section id="p-view-race" class="card hidden">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; font-weight: 700;">
+        <span id="pr-pos-badge" class="badge">第 0 / 30 格</span>
+        <span id="pr-rank-badge" class="badge">第 1 名</span>
+      </div>
+
+      <!-- My Turn: Roll Dice -->
+      <div id="pr-my-roll" class="hidden" style="text-align: center; margin: 16px 0;">
+        <h2 style="color: #4ade80; margin-bottom: 14px;">🎯 輪到你了！</h2>
+        <button id="btn-player-roll" class="btn btn-dice-giant">🎲 擲骰子！</button>
+      </div>
+
+      <!-- My Turn: Question Challenge -->
+      <div id="pr-my-question" class="hidden">
+        <div class="round-header">
+          <span>❓ 問題格挑戰</span>
+          <span id="pr-q-timer">20.0 秒</span>
+        </div>
+        <div class="timer-track">
+          <div id="pr-q-fill" class="timer-fill" style="width: 100%;"></div>
+        </div>
+        <div id="pr-q-text" style="font-size: 1.15rem; font-weight: 700; margin-bottom: 14px;"></div>
+        <div id="pr-q-options" class="options-grid"></div>
+      </div>
+
+      <!-- Waiting for Another Player -->
+      <div id="pr-waiting" class="result-banner result-wait hidden">
+        <h3 id="pr-waiting-text">目前輪到其他玩家…</h3>
+        <p class="muted" style="margin-top: 6px;">請看大螢幕關注最新戰況！</p>
+      </div>
+
+      <!-- Latest Event Card -->
+      <div id="pr-event-card" class="race-event-card hidden" style="margin-top: 16px; margin-bottom: 0;">
+        <div id="pr-event-title" style="font-weight: 800;"></div>
+        <div id="pr-event-detail" style="font-size: 0.95rem; margin-top: 4px;"></div>
+      </div>
+    </section>
+
     <!-- Finished View -->
     <section id="p-view-finished" class="card hidden" style="text-align: center;">
       <h2>🏁 比賽結束！</h2>

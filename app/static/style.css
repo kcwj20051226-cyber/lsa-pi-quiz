@@ -599,3 +599,219 @@ textarea:focus {
   color: #4ade80;
   font-weight: 700;
 }
+
+/* =========================================================================
+   Phase 5B: Race to the Finish (30-Tile Monopoly Board)
+   ========================================================================= */
+.race-layout {
+  display: grid;
+  grid-template-columns: 1fr 310px;
+  gap: 20px;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .race-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.race-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.race-turn-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.race-dice-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 58px;
+  height: 58px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #38bdf8, #6366f1);
+  color: #fff;
+  font-size: 1.8rem;
+  font-weight: 900;
+  box-shadow: 0 6px 16px rgba(56, 189, 248, 0.35);
+}
+
+.race-dice-box.pop {
+  animation: comboPop 0.35s ease-out;
+}
+
+.race-board {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 720px) {
+  .race-board {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+.race-tile {
+  position: relative;
+  min-height: 76px;
+  border-radius: 12px;
+  padding: 6px;
+  border: 2px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: #162238;
+}
+
+.race-tile.tile-start {
+  background: linear-gradient(135deg, #1e3a5f, #0f766e);
+  border-color: #2dd4bf;
+}
+
+.race-tile.tile-finish {
+  background: linear-gradient(135deg, #b45309, #eab308);
+  border-color: #fef08a;
+  color: #0f172a;
+}
+
+.race-tile.tile-question {
+  background: linear-gradient(135deg, #1d4ed8, #1e3a8a);
+  border-color: #60a5fa;
+}
+
+.race-tile.tile-chance {
+  background: linear-gradient(135deg, #7e22ce, #581c87);
+  border-color: #c084fc;
+}
+
+.race-tile-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.78rem;
+  font-weight: 800;
+  opacity: 0.92;
+}
+
+.race-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.race-token {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #fff;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.race-event-card {
+  border-radius: 14px;
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 2px solid rgba(56, 189, 248, 0.55);
+}
+
+.race-event-card.ev-chance {
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.25), rgba(236, 72, 153, 0.18));
+  border-color: #c084fc;
+}
+
+.race-event-card.ev-correct {
+  background: rgba(34, 197, 94, 0.18);
+  border-color: #4ade80;
+}
+
+.race-event-card.ev-wrong {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: #f87171;
+}
+
+.race-turn-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.race-turn-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  background: var(--bg);
+  border: 2px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.race-turn-pill.active {
+  border-color: #facc15;
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.45);
+}
+
+.color-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.race-log-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 250px;
+  overflow-y: auto;
+  margin-top: 10px;
+  font-size: 0.88rem;
+}
+
+.race-log-list li {
+  background: var(--bg);
+  padding: 8px 10px;
+  border-radius: 8px;
+  border-left: 3px solid var(--accent);
+}
+
+.btn-dice-giant {
+  width: 100%;
+  min-height: 110px;
+  font-size: 1.65rem;
+  font-weight: 900;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #22c55e, #0ea5e9);
+  box-shadow: 0 10px 26px rgba(14, 165, 233, 0.4);
+}
+
+.btn-dice-giant:hover:not(:disabled) {
+  background: linear-gradient(135deg, #16a34a, #0284c7);
+}
