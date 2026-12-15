@@ -388,5 +388,265 @@
     ],
     "answer": 4,
     "explanation": "萬用字元 ? 只匹配「恰好一個」任意字元，file10.txt 中間有兩個字元（10），因此不會被匹配。"
+  },
+  {
+    "id": "linux_easy_001",
+    "category": "Linux基本指令（簡單版）",
+    "question": "哪個指令可以用來更改檔案或是目錄的權限？",
+    "options": [
+      "chown",
+      "chmod",
+      "chgrp",
+      "ls"
+    ],
+    "answer": 2,
+    "explanation": "chmod（change mode）用來修改檔案或目錄的讀寫執行權限；chown 與 chgrp 則是修改擁有者與群組。"
+  },
+  {
+    "id": "linux_easy_002",
+    "category": "Linux基本指令（簡單版）",
+    "question": "哪個指令可以用來查看某個命令或程式的說明手冊？",
+    "options": [
+      "man",
+      "file",
+      "stat",
+      "pwd"
+    ],
+    "answer": 1,
+    "explanation": "man（manual）可以查閱 Linux 各項指令的官方使用說明與選項介紹。"
+  },
+  {
+    "id": "linux_easy_003",
+    "category": "Linux基本指令（簡單版）",
+    "question": "哪個指令可以顯示目前所在的工作目錄位置？",
+    "options": [
+      "cd",
+      "ls",
+      "pwd",
+      "find"
+    ],
+    "answer": 3,
+    "explanation": "pwd（print working directory）會印出目前終端機所在的完整絕對路徑。"
+  },
+  {
+    "id": "linux_easy_004",
+    "category": "Linux基本指令（簡單版）",
+    "question": "哪個指令可以用來切換目前的工作目錄路徑？",
+    "options": [
+      "mv",
+      "cp",
+      "mkdir",
+      "cd"
+    ],
+    "answer": 4,
+    "explanation": "cd（change directory）用來切換到指定的目錄，例如 cd /etc 或 cd ..。"
+  },
+  {
+    "id": "linux_easy_005",
+    "category": "Linux基本指令（簡單版）",
+    "question": "哪個指令可以用來列出目錄底下的檔案與資料夾？",
+    "options": [
+      "ls",
+      "cat",
+      "touch",
+      "rm"
+    ],
+    "answer": 1,
+    "explanation": "ls（list）用來列出目前或指定目錄中的所有檔案與子目錄。"
+  },
+  {
+    "id": "linux_easy_006",
+    "category": "Linux基本指令（簡單版）",
+    "question": "哪個指令可以用來建立新的資料夾（目錄）？",
+    "options": [
+      "touch",
+      "mkdir",
+      "cp",
+      "mv"
+    ],
+    "answer": 2,
+    "explanation": "mkdir（make directory）用來建立新的目錄，加上 -p 可一次建立多層資料夾。"
+  },
+  {
+    "id": "linux_easy_007",
+    "category": "Linux基本指令（簡單版）",
+    "question": "哪個指令在檔案不存在時，常被用來新增一個空檔案？",
+    "options": [
+      "rm",
+      "cat",
+      "touch",
+      "echo"
+    ],
+    "answer": 3,
+    "explanation": "touch 會更新既有檔案的時間戳記；若檔案不存在，預設就會直接建立一個空白檔案。"
+  },
+  {
+    "id": "linux_easy_008",
+    "category": "Linux基本指令（簡單版）",
+    "question": "哪個指令可以用來複製檔案或資料夾？",
+    "options": [
+      "mv",
+      "rm",
+      "ln",
+      "cp"
+    ],
+    "answer": 4,
+    "explanation": "cp（copy）用來複製檔案，若要複製整個資料夾需加上 -r 選項。"
+  },
+  {
+    "id": "linux_easy_009",
+    "category": "Linux基本指令（簡單版）",
+    "question": "哪個指令可以用來移動檔案，或幫檔案重新命名？",
+    "options": [
+      "mv",
+      "cp",
+      "mkdir",
+      "find"
+    ],
+    "answer": 1,
+    "explanation": "mv（move）可將檔案搬移到其他目錄，若目標在同一個目錄下就等同於重新命名。"
+  },
+  {
+    "id": "linux_easy_010",
+    "category": "Linux基本指令（簡單版）",
+    "question": "哪個指令可以用來刪除檔案或資料夾？",
+    "options": [
+      "cp",
+      "rm",
+      "mv",
+      "cat"
+    ],
+    "answer": 2,
+    "explanation": "rm（remove）用來刪除檔案，搭配 -r 可遞迴刪除資料夾。"
+  },
+  {
+    "id": "linux_easy_011",
+    "category": "Linux基本指令（簡單版）",
+    "question": "哪個指令可以直接在終端機輸出整個檔案的內容？",
+    "options": [
+      "ls",
+      "find",
+      "cat",
+      "grep"
+    ],
+    "answer": 3,
+    "explanation": "cat（concatenate）可讀取並一次輸出檔案的全部文字內容到終端機。"
+  },
+  {
+    "id": "linux_easy_012",
+    "category": "Linux基本指令（簡單版）",
+    "question": "哪個指令可以用來顯示檔案最後面的幾行（預設 10 行）？",
+    "options": [
+      "head",
+      "less",
+      "more",
+      "tail"
+    ],
+    "answer": 4,
+    "explanation": "tail 預設顯示檔案結尾的 10 行（head 則是顯示開頭 10 行）。"
+  },
+  {
+    "id": "linux_easy_013",
+    "category": "Linux基本指令（簡單版）",
+    "question": "哪個指令可以用來在檔案內容中搜尋包含特定文字的行？",
+    "options": [
+      "grep",
+      "find",
+      "echo",
+      "stat"
+    ],
+    "answer": 1,
+    "explanation": "grep 用來比對並篩選出檔案或輸出中包含指定關鍵字（或正規表達式）的行。"
+  },
+  {
+    "id": "linux_easy_014",
+    "category": "Linux基本指令（簡單版）",
+    "question": "哪個指令可以將字串或變數內容輸出顯示到終端機？",
+    "options": [
+      "cat",
+      "echo",
+      "tee",
+      "man"
+    ],
+    "answer": 2,
+    "explanation": "echo 會將後面接的文字字串或環境變數（如 echo $PATH）印在終端機上。"
+  },
+  {
+    "id": "linux_easy_015",
+    "category": "Linux基本指令（簡單版）",
+    "question": "哪個指令可以改變檔案的擁有者（或同時改變群組）？",
+    "options": [
+      "chmod",
+      "sudo",
+      "chown",
+      "whoami"
+    ],
+    "answer": 3,
+    "explanation": "chown（change owner）可更改檔案的擁有者，使用 user:group 格式即可同時修改群組。"
+  },
+  {
+    "id": "linux_easy_016",
+    "category": "Linux基本指令（簡單版）",
+    "question": "哪個指令可以以 root 等管理員權限執行單一指令？",
+    "options": [
+      "id",
+      "whoami",
+      "chmod",
+      "sudo"
+    ],
+    "answer": 4,
+    "explanation": "sudo（superuser do）讓被授權的一般使用者暫時以 root 權限執行單條管理指令。"
+  },
+  {
+    "id": "linux_easy_017",
+    "category": "Linux基本指令（簡單版）",
+    "question": "哪個指令可以顯示目前操作者的有效使用者名稱？",
+    "options": [
+      "whoami",
+      "uname",
+      "ps",
+      "history"
+    ],
+    "answer": 1,
+    "explanation": "whoami 會直接印出目前終端機操作帳號的使用者名稱。"
+  },
+  {
+    "id": "linux_easy_018",
+    "category": "Linux基本指令（簡單版）",
+    "question": "哪個指令可以顯示使用者過去執行過的歷史指令清單？",
+    "options": [
+      "top",
+      "history",
+      "ps",
+      "stat"
+    ],
+    "answer": 2,
+    "explanation": "history 會列出先前在 Shell 中輸入過的指令紀錄與對應編號。"
+  },
+  {
+    "id": "linux_easy_019",
+    "category": "Linux基本指令（簡單版）",
+    "question": "哪個指令可以查看檔案系統的磁碟空間使用量？",
+    "options": [
+      "ps",
+      "uname",
+      "df",
+      "ip"
+    ],
+    "answer": 3,
+    "explanation": "df（disk free）用來查看各掛載點的磁碟總容量、已使用與剩餘空間。"
+  },
+  {
+    "id": "linux_easy_020",
+    "category": "Linux基本指令（簡單版）",
+    "question": "哪個指令可以查看本機的網路介面、IP 位址與路由資訊？",
+    "options": [
+      "df",
+      "tar",
+      "apt",
+      "ip"
+    ],
+    "answer": 4,
+    "explanation": "ip 是現代 Linux 主要的網路管理指令，例如 ip addr 查看 IP、ip route 查看路由表。"
   }
 ]
