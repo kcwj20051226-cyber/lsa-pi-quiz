@@ -8,6 +8,12 @@
   let activeSessionId = null;
   let renderedRoundKey = null;
   let submitting = false;
+  let latestPlayerData = null;
+  const pCardFlip = {
+    lastDrawnTs: null,
+    shuffling: false,
+    timer: null,
+  };
 
   function loadSaved() {
     try {
@@ -154,17 +160,97 @@
     }
   }
 
+  async function drawRaceCard() {
+    if (submitting || !saved.player_id || !activeSessionId) return;
+    submitting = true;
+    const btn = $("btn-player-draw");
+    btn.disabled = true;
+    try {
+      const res = await fetch("/api/race/draw-card", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          session_id: String(activeSessionId),
+          player_id: String(saved.player_id),
+        }),
+      });
+      if (res.ok) await pollState();
+    } catch (_) {
+      setOffline(true);
+    } finally {
+      submitting = false;
+      btn.disabled = false;
+    }
+  }
+
   function renderRacePlayer(race, me) {
     showOnly("p-view-race");
-    $("pr-pos-badge").innerHTML = `<span class="color-dot" style="background:${me.color};margin-right:6px;"></span>第 ${me.position} / ${race.finish_tile} 格`;
+    const isMoving = race.phase === "moving";
+    const movingSuffix = isMoving ? "（移動中…）" : "";
+    $("pr-pos-badge").innerHTML = `<span class="color-dot" style="background:${me.color};margin-right:6px;"></span>目前在 ${me.position} / ${race.finish_tile} 格${movingSuffix}`;
     $("pr-rank-badge").textContent = `目前第 ${me.rank} 名`;
 
-    const isMyRoll = me.is_my_turn && race.phase === "awaiting_roll";
-    const isMyQ = me.is_my_turn && race.phase === "question" && race.active_question;
+    const curTurnId =
+      race.current_turn_player && race.current_turn_player.player_id != null
+        ? String(race.current_turn_player.player_id)
+        : "";
+    const myId = saved.player_id != null ? String(saved.player_id) : String(me.player_id || "");
+    const isMyTurn = Boolean(me.is_my_turn) || (curTurnId !== "" && curTurnId === myId && race.phase !== "finished");
 
+    const isMyRoll = !isMoving && isMyTurn && race.phase === "awaiting_roll";
+    const isMyQ = !isMoving && isMyTurn && race.phase === "question" && Boolean(race.active_question);
+    const isMyDraw = !isMoving && isMyTurn && race.phase === "waiting_draw_card";
+    const isCardReveal = !isMoving && race.phase === "card_reveal" && Boolean(race.pending_card);
+
+    $("pr-moving").classList.toggle("hidden", !isMoving);
     $("pr-my-roll").classList.toggle("hidden", !isMyRoll);
     $("pr-my-question").classList.toggle("hidden", !isMyQ);
-    $("pr-waiting").classList.toggle("hidden", isMyRoll || isMyQ);
+    $("pr-my-draw").classList.toggle("hidden", !isMyDraw);
+    $("pr-card-reveal").classList.toggle("hidden", !isCardReveal);
+    $("pr-waiting").classList.toggle("hidden", isMoving || isMyRoll || isMyQ || isMyDraw || isCardReveal);
+
+    if (isMyDraw) {
+      const isFate = race.pending_card_kind === "fate";
+      $("pr-draw-heading").textContent = isFate
+        ? "⚡ 你踩到命運格了！"
+        : "🍀 答錯了！請抽取機會卡";
+      const btn = $("btn-player-draw");
+      btn.textContent = isFate ? "🎴 抽取命運卡" : "🍀 抽取機會卡";
+      btn.className = `btn ${isFate ? "btn-draw-fate" : "btn-draw-chance"} btn-block`;
+    }
+
+    if (isCardReveal) {
+      const card = race.pending_card;
+      const isFate = card.card_kind === "fate";
+      const styleClass = isFate
+        ? "stage-fate"
+        : card.effect === "stay"
+          ? "stage-chance-safe"
+          : "stage-chance-penalty";
+      $("pr-card-reveal").className = `card-stage-panel ${styleClass}`;
+
+      if (card.drawn_ts !== pCardFlip.lastDrawnTs) {
+        pCardFlip.lastDrawnTs = card.drawn_ts;
+        pCardFlip.shuffling = true;
+        if (pCardFlip.timer) clearTimeout(pCardFlip.timer);
+        pCardFlip.timer = setTimeout(() => {
+          pCardFlip.shuffling = false;
+          if (latestPlayerData) renderState(latestPlayerData);
+        }, 800);
+      }
+
+      $("pr-card-shuffling").classList.toggle("hidden", !pCardFlip.shuffling);
+      $("pr-card-content").classList.toggle("hidden", pCardFlip.shuffling);
+      if (!pCardFlip.shuffling) {
+        $("pr-card-badge").textContent = isFate
+          ? `⚡ 命運降臨（${card.drawer_name}）`
+          : card.effect === "stay"
+            ? `🍀 奇蹟逃生！機會卡（${card.drawer_name}）`
+            : `🍀 答錯！機會卡（${card.drawer_name}）`;
+        $("pr-card-title").textContent = card.title;
+        $("pr-card-desc").textContent = card.desc;
+      }
+    }
 
     if (isMyQ) {
       const q = race.active_question;
@@ -192,21 +278,28 @@
           container.appendChild(btn);
         });
       }
-    } else if (!isMyRoll) {
+    } else if (!isMyRoll && !isMyDraw && !isCardReveal) {
       const cur = race.current_turn_player;
       const curName = cur ? cur.nickname : "其他玩家";
-      $("pr-waiting-text").textContent =
-        race.phase === "question"
-          ? `目前輪到 ${curName} 挑戰問題格…`
-          : `目前輪到 ${curName} 擲骰子…`;
+      if (race.phase === "question") {
+        $("pr-waiting-text").textContent = `目前輪到 ${curName} 挑戰問題格…`;
+      } else if (race.phase === "waiting_draw_card") {
+        const kindTxt = race.pending_card_kind === "fate" ? "命運卡" : "機會卡";
+        $("pr-waiting-text").textContent = `等待 ${curName} 抽取${kindTxt}…`;
+      } else {
+        $("pr-waiting-text").textContent = `目前輪到 ${curName} 擲骰子…`;
+      }
     }
 
     const evCard = $("pr-event-card");
-    if (race.last_event) {
+    if (race.last_event && !isCardReveal && !isMoving) {
       const ev = race.last_event;
       evCard.className = "race-event-card";
-      if (ev.type === "chance") evCard.classList.add("ev-chance");
-      else if (ev.type === "question_result") {
+      if (ev.type === "fate") {
+        evCard.classList.add("ev-fate");
+      } else if (ev.type === "chance") {
+        evCard.classList.add(ev.card_effect === "stay" ? "ev-chance-safe" : "ev-chance-penalty");
+      } else if (ev.type === "question_result") {
         evCard.classList.add(ev.is_correct ? "ev-correct" : "ev-wrong");
       }
       $("pr-event-title").textContent = ev.title || "";
@@ -218,6 +311,7 @@
   }
 
   function renderState(data) {
+    latestPlayerData = data;
     const badge = $("player-header-badge");
 
     if (!data.has_session) {
@@ -249,7 +343,8 @@
     const me = data.me;
     const isRace = s.game_mode === "race";
     if (isRace && data.race && data.race.started) {
-      badge.textContent = `${me.nickname}｜第 ${me.position} 格`;
+      const mvTag = data.race.phase === "moving" ? "（移動中…）" : "";
+      badge.textContent = `${me.nickname}｜第 ${me.position} 格${mvTag}`;
     } else {
       const streakText = me.streak >= 2 ? ` 🔥${me.streak}連勝` : "";
       badge.textContent = `${me.nickname}｜${me.score} 分${streakText}`;
@@ -257,7 +352,8 @@
     badge.classList.remove("hidden");
 
     if (s.status === "lobby") {
-      $("lobby-welcome").textContent = `你好，${me.nickname}！（${isRace ? "🎲 衝刺大富翁" : "⚡ 經典搶答"}）`;
+      const modeDesc = isRace ? `🎲 衝刺大富翁（終點 ${s.total_rounds} 格）` : "⚡ 經典搶答";
+      $("lobby-welcome").textContent = `你好，${me.nickname}！（${modeDesc}）`;
       showOnly("p-view-lobby");
       return;
     }
@@ -347,8 +443,9 @@
     if (s.status === "finished") {
       showOnly("p-view-finished");
       $("p-final-rank").textContent = `第 ${me.rank} 名`;
+      const finishTile = data.race ? data.race.finish_tile : s.total_rounds;
       $("p-final-score").textContent = isRace
-        ? `最終位置：第 ${me.position} / 30 格`
+        ? `最終位置：第 ${me.position} / ${finishTile} 格`
         : `最終總分：${me.score} 分`;
     }
   }
@@ -376,6 +473,7 @@
 
   $("btn-join").addEventListener("click", joinGame);
   $("btn-player-roll").addEventListener("click", rollRaceDice);
+  $("btn-player-draw").addEventListener("click", drawRaceCard);
   $("input-nickname").addEventListener("keydown", (e) => {
     if (e.key === "Enter") joinGame();
   });

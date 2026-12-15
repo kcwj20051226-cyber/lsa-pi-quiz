@@ -37,12 +37,21 @@ from app.db import (
 from app import race as race_engine
 
 app = Flask(__name__)
-ASSET_VERSION = "5b.1"
+ASSET_VERSION = "5b.6"
 
 
 @app.context_processor
 def inject_asset_version():
     return {"asset_version": ASSET_VERSION}
+
+
+@app.after_request
+def add_no_cache_for_html(response: Response):
+    if response.mimetype == "text/html":
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+    return response
 
 
 def _utc_now_iso() -> str:
@@ -347,7 +356,8 @@ def create_session():
 
     if game_mode == "race":
         question_ids = [q["id"] for q in pool]
-        total_rounds = race_engine.FINISH_TILE
+        board_length = race_engine.normalize_board_length(payload.get("board_length", 30))
+        total_rounds = board_length
     else:
         selected = random.sample(pool, k=min(num_questions, len(pool)))
         question_ids = [q["id"] for q in selected]
@@ -1138,6 +1148,58 @@ def race_answer():
             return jsonify({"error": "not_your_turn", "message": str(exc)}), 403
         except (ValueError, LookupError) as exc:
             return jsonify({"error": "cannot_answer", "message": str(exc)}), 400
+
+
+@app.post("/api/race/move-done")
+def race_move_done():
+    payload = request.get_json(silent=True) or {}
+    session_id = payload.get("session_id")
+    move_seq = payload.get("move_seq")
+
+    with get_connection() as conn:
+        session = _get_session(conn, session_id)
+        if session is None or session["game_mode"] != "race":
+            return jsonify({"error": "no_active_race_session"}), 404
+        try:
+            res = race_engine.finish_move(conn, session, move_seq=move_seq)
+            return jsonify(res)
+        except (ValueError, LookupError) as exc:
+            return jsonify({"error": "cannot_finish_move", "message": str(exc)}), 400
+
+
+@app.post("/api/race/draw-card")
+def race_draw_card():
+    payload = request.get_json(silent=True) or {}
+    session_id = payload.get("session_id")
+    player_id = payload.get("player_id")
+
+    with get_connection() as conn:
+        session = _get_session(conn, session_id)
+        if session is None or session["game_mode"] != "race":
+            return jsonify({"error": "no_active_race_session"}), 404
+        try:
+            res = race_engine.draw_card(conn, session, player_id)
+            return jsonify(res)
+        except PermissionError as exc:
+            return jsonify({"error": "not_your_turn", "message": str(exc)}), 403
+        except ValueError as exc:
+            return jsonify({"error": "cannot_draw", "message": str(exc)}), 400
+
+
+@app.post("/api/race/confirm-card")
+def race_confirm_card():
+    payload = request.get_json(silent=True) or {}
+    session_id = payload.get("session_id")
+
+    with get_connection() as conn:
+        session = _get_session(conn, session_id)
+        if session is None or session["game_mode"] != "race":
+            return jsonify({"error": "no_active_race_session"}), 404
+        try:
+            res = race_engine.confirm_card(conn, session)
+            return jsonify(res)
+        except ValueError as exc:
+            return jsonify({"error": "cannot_confirm", "message": str(exc)}), 400
 
 
 @app.post("/api/race/skip")

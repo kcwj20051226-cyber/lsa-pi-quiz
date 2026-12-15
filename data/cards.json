@@ -1,0 +1,166 @@
+{
+  "fate_cards": [
+    {
+      "id": "fate_sudo",
+      "title": "獲得 sudo Root 權限",
+      "desc": "權限全開，直接加速前進 3 格！",
+      "effect": "move",
+      "value": 3,
+      "tts": "獲得 Root 權限，加速前進三格！"
+    },
+    {
+      "id": "fate_wifi",
+      "title": "Wi-Fi 訊號滿格",
+      "desc": "連線超順暢，穩健前進 2 格！",
+      "effect": "move",
+      "value": 2,
+      "tts": "Wi-Fi 訊號滿格，前進兩格！"
+    },
+    {
+      "id": "fate_overclock",
+      "title": "系統超頻！",
+      "desc": "效能大爆發，立刻獲得再骰一次的機會！",
+      "effect": "extra_turn",
+      "value": 1,
+      "tts": "系統超頻，立刻獲得再骰一次的機會！"
+    },
+    {
+      "id": "fate_mv_leader",
+      "title": "mv 指令發動！",
+      "desc": "與目前第一名交換位置！（若已是第一名改為 +1 格）",
+      "effect": "swap_leader",
+      "value": 0,
+      "tts": "發動 mv 指令，與第一名交換位置！"
+    },
+    {
+      "id": "fate_shuf",
+      "title": "shuf 隨機大洗牌",
+      "desc": "隨機與場上另一位玩家互換位置！",
+      "effect": "swap_random",
+      "value": 0,
+      "tts": "觸發隨機洗牌，與其他玩家交換位置！"
+    },
+    {
+      "id": "fate_ddos",
+      "title": "狙擊第一名！流量灌爆",
+      "desc": "目前第一名慘遭 DDoS，倒退 2 格！（若自己是第一名則退 1 格）",
+      "effect": "leader_back",
+      "value": 2,
+      "tts": "觸發流量攻擊，目前第一名倒退兩格！"
+    },
+    {
+      "id": "fate_throttle",
+      "title": "觸發全場降速！",
+      "desc": "頻寬被你吃光，除了你以外所有人倒退 1 格！",
+      "effect": "others_back",
+      "value": 1,
+      "tts": "觸發全場降速，其他玩家全部倒退一格！"
+    },
+    {
+      "id": "fate_upgrade",
+      "title": "全體 apt upgrade！",
+      "desc": "系統集體升級，全場所有玩家一起前進 1 格！",
+      "effect": "all_forward",
+      "value": 1,
+      "tts": "系統全體升級，全場一起前進一格！"
+    },
+    {
+      "id": "fate_packet_loss",
+      "title": "遭遇嚴重封包遺失",
+      "desc": "網路大斷線，無奈倒退 2 格！",
+      "effect": "move",
+      "value": -2,
+      "tts": "遭遇封包遺失，倒退兩格！"
+    },
+    {
+      "id": "fate_kill9",
+      "title": "不小心 kill -9 自己",
+      "desc": "行程被強制終止，下回合暫停一次！",
+      "effect": "skip_next",
+      "value": 1,
+      "tts": "不小心強制終止自己，下回合暫停一次！"
+    }
+  ],
+  "chance_cards": [
+    {
+      "id": "chance_snapshot",
+      "title": "觸發自動快照 (Snapshot)",
+      "desc": "還好有定時備份，安全還原！免受懲罰，留在原地！",
+      "effect": "stay",
+      "value": 0,
+      "tts": "還好有自動備份，安全還原，留在原地！"
+    },
+    {
+      "id": "chance_reboot_fix",
+      "title": "重開機治百病",
+      "desc": "系統奇蹟恢復正常，逃過一劫，留在原地！",
+      "effect": "stay",
+      "value": 0,
+      "tts": "重開機治百病，逃過一劫，留在原地！"
+    },
+    {
+      "id": "chance_404",
+      "title": "HTTP 404 找不到答案",
+      "desc": "小小迷路一下，輕微倒退 1 格！",
+      "effect": "move",
+      "value": -1,
+      "tts": "找不到答案，輕微倒退一格！"
+    },
+    {
+      "id": "chance_loop",
+      "title": "寫出無窮迴圈",
+      "desc": "CPU 過熱降頻，倒退 1 格！",
+      "effect": "move",
+      "value": -1,
+      "tts": "寫出無窮迴圈，倒退一格！"
+    },
+    {
+      "id": "chance_unsaved",
+      "title": "忘記存檔直接 reboot",
+      "desc": "剛改完的設定全沒了，心痛倒退 2 格！",
+      "effect": "move",
+      "value": -2,
+      "tts": "忘記存檔直接重開機，倒退兩格！"
+    },
+    {
+      "id": "chance_firewall",
+      "title": "防火牆把自己鎖在門外",
+      "desc": "忘記放行 SSH 連線，倒退 2 格！",
+      "effect": "move",
+      "value": -2,
+      "tts": "防火牆把自己鎖在門外，倒退兩格！"
+    },
+    {
+      "id": "chance_vim",
+      "title": "卡在 Vim 編輯器出不來",
+      "desc": "找不到 :q! 怎麼按，不倒退但下回合暫停一次！",
+      "effect": "skip_next",
+      "value": 1,
+      "tts": "卡在 Vim 出不來，下回合暫停一次！"
+    },
+    {
+      "id": "chance_rmrf",
+      "title": "誤下 rm -rf 核彈指令",
+      "desc": "系統整個炸裂，慘痛倒退 3 格！",
+      "effect": "move",
+      "value": -3,
+      "tts": "誤下刪除核彈指令，慘痛倒退三格！"
+    },
+    {
+      "id": "chance_debug_hell",
+      "title": "被拉進除錯地獄",
+      "desc": "與目前最後一名交換位置！（若已是最後一名則退 1 格）",
+      "effect": "swap_last",
+      "value": 0,
+      "tts": "被拉進除錯地獄，與最後一名交換位置！"
+    },
+    {
+      "id": "chance_push_main",
+      "title": "把 Bug 強制推上 main！",
+      "desc": "大家一起陪葬！包含你在內，全場倒退 1 格！",
+      "effect": "all_back",
+      "value": 1,
+      "tts": "把 Bug 推上主分支，全場一起倒退一格！"
+    }
+  ]
+}

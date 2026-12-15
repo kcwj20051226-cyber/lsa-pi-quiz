@@ -94,6 +94,7 @@ def init_db() -> None:
 
             CREATE TABLE IF NOT EXISTS race_state (
                 session_id TEXT PRIMARY KEY,
+                board_length INTEGER NOT NULL DEFAULT 30,
                 board_json TEXT NOT NULL,
                 turn_order_json TEXT NOT NULL,
                 current_turn_idx INTEGER NOT NULL DEFAULT 0,
@@ -105,6 +106,13 @@ def init_db() -> None:
                 question_started_at REAL,
                 question_duration INTEGER NOT NULL DEFAULT 20,
                 used_question_ids_json TEXT NOT NULL DEFAULT '[]',
+                pending_card_kind TEXT,
+                pending_card_json TEXT,
+                move_seq INTEGER NOT NULL DEFAULT 0,
+                last_move_json TEXT,
+                moving_started_at REAL,
+                moving_context_json TEXT,
+                chain_count INTEGER NOT NULL DEFAULT 0,
                 leader_id TEXT,
                 sprint_announced_json TEXT NOT NULL DEFAULT '[]',
                 logs_json TEXT NOT NULL DEFAULT '[]',
@@ -125,7 +133,7 @@ def init_db() -> None:
             );
             """
         )
-        # Backwards-compatible migration for existing Pi quiz.db
+        # Backwards-compatible migrations for existing quiz.db
         cols = {
             r["name"] for r in conn.execute("PRAGMA table_info(sessions)").fetchall()
         }
@@ -133,15 +141,45 @@ def init_db() -> None:
             conn.execute(
                 "ALTER TABLE sessions ADD COLUMN game_mode TEXT NOT NULL DEFAULT 'quiz'"
             )
+        race_cols = {
+            r["name"] for r in conn.execute("PRAGMA table_info(race_state)").fetchall()
+        }
+        if "board_length" not in race_cols:
+            conn.execute(
+                "ALTER TABLE race_state ADD COLUMN board_length INTEGER NOT NULL DEFAULT 30"
+            )
+        if "pending_card_kind" not in race_cols:
+            conn.execute("ALTER TABLE race_state ADD COLUMN pending_card_kind TEXT")
+        if "pending_card_json" not in race_cols:
+            conn.execute("ALTER TABLE race_state ADD COLUMN pending_card_json TEXT")
+        if "move_seq" not in race_cols:
+            conn.execute(
+                "ALTER TABLE race_state ADD COLUMN move_seq INTEGER NOT NULL DEFAULT 0"
+            )
+        if "last_move_json" not in race_cols:
+            conn.execute("ALTER TABLE race_state ADD COLUMN last_move_json TEXT")
+        if "moving_started_at" not in race_cols:
+            conn.execute("ALTER TABLE race_state ADD COLUMN moving_started_at REAL")
+        if "moving_context_json" not in race_cols:
+            conn.execute("ALTER TABLE race_state ADD COLUMN moving_context_json TEXT")
+        if "chain_count" not in race_cols:
+            conn.execute(
+                "ALTER TABLE race_state ADD COLUMN chain_count INTEGER NOT NULL DEFAULT 0"
+            )
     seed_questions_if_empty()
 
 
-def seed_questions_if_empty() -> int:
-    """Seed SQLite questions table from data/questions.json when table is empty."""
+def seed_questions_if_empty(*, force_replace: bool = False) -> int:
+    """Seed SQLite questions table from data/questions.json (optionally replacing all rows)."""
     json_path = Path(os.environ.get("QUIZ_QUESTIONS_PATH", DEFAULT_QUESTIONS_JSON))
     with get_connection() as conn:
-        count = conn.execute("SELECT COUNT(*) AS c FROM questions").fetchone()["c"]
-        if count > 0 or not json_path.exists():
+        if force_replace:
+            conn.execute("DELETE FROM questions")
+        else:
+            count = conn.execute("SELECT COUNT(*) AS c FROM questions").fetchone()["c"]
+            if count > 0:
+                return 0
+        if not json_path.exists():
             return 0
         try:
             items = json.loads(json_path.read_text(encoding="utf-8"))
@@ -162,7 +200,7 @@ def seed_questions_if_empty() -> int:
                 continue
             conn.execute(
                 """
-                INSERT OR IGNORE INTO questions (
+                INSERT OR REPLACE INTO questions (
                     id, category, question, option_1, option_2, option_3, option_4,
                     answer, explanation, created_at
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -217,3 +255,14 @@ def set_setting(key: str, value: str) -> None:
             """,
             (key, value),
         )
+
+
+if __name__ == "__main__":
+    import sys
+
+    init_db()
+    if "--reset-questions" in sys.argv:
+        n = seed_questions_if_empty(force_replace=True)
+        print(f"Reset questions table from data/questions.json: {n} questions loaded.")
+    else:
+        print("Database initialized. Use --reset-questions to replace all questions from data/questions.json.")

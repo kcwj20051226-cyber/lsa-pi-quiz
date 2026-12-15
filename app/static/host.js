@@ -10,12 +10,28 @@
   const btnToggleMute = $("btn-toggle-mute");
   const newSessionPanel = $("new-session-panel");
   let audioMuted = false;
-  let lastDiceEventTs = null;
+  let latestPollData = null;
+  const raceAnim = {
+    sessionId: null,
+    lastSeq: null,
+    busy: false,
+    displayPos: null,
+    hoppingIds: new Set(),
+    highlightTiles: new Set(),
+  };
+  const cardFlip = {
+    lastDrawnTs: null,
+    shuffling: false,
+    timer: null,
+  };
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const selMode = $("sel-mode");
   const selCategory = $("sel-category");
   const selCount = $("sel-count");
+  const selBoardLength = $("sel-board-length");
   const selDuration = $("sel-duration");
   const groupCount = $("group-count");
+  const groupBoardLength = $("group-board-length");
   const createError = $("create-error");
 
   const viewEmpty = $("view-empty");
@@ -67,6 +83,7 @@
           game_mode: selMode.value,
           category: selCategory.value,
           num_questions: Number(selCount.value),
+          board_length: Number(selBoardLength.value),
           round_duration: Number(selDuration.value),
         }),
       });
@@ -147,26 +164,196 @@
     }
   }
 
+  async function notifyMoveDone(moveSeq) {
+    if (!currentSessionId) return;
+    try {
+      await fetch("/api/race/move-done", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ session_id: currentSessionId, move_seq: moveSeq }),
+      });
+    } catch (_) {
+      setOffline(true);
+    }
+  }
+
+  async function raceHostConfirmCard() {
+    if (!currentSessionId) return;
+    const btn = $("btn-host-confirm-card");
+    btn.disabled = true;
+    try {
+      const res = await fetch("/api/race/confirm-card", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ session_id: currentSessionId }),
+      });
+      if (res.ok) await pollState();
+    } catch (_) {
+      setOffline(true);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function renderBoardTiles(race, posOverride, highlightSet, hoppingSet) {
+    const byPos = {};
+    (race.players || []).forEach((p) => {
+      const pos = posOverride && posOverride[p.player_id] !== undefined ? posOverride[p.player_id] : p.position;
+      if (!byPos[pos]) byPos[pos] = [];
+      byPos[pos].push(p);
+    });
+
+    const boardEl = $("race-board");
+    boardEl.className = race.finish_tile <= 15 ? "race-board board-15" : "race-board";
+    boardEl.innerHTML = "";
+    const ICON_MAP = { start: "🚩", finish: "🏁", question: "❓", fate: "⚡", chance: "⚡", normal: "" };
+    (race.board || []).forEach((tile) => {
+      const div = document.createElement("div");
+      const hlClass = highlightSet && highlightSet.has(tile.index) ? " tile-highlight" : "";
+      div.className = `race-tile tile-${tile.type}${hlClass}`;
+      const tokens = (byPos[tile.index] || [])
+        .map((p) => {
+          const hopClass = hoppingSet && hoppingSet.has(p.player_id) ? " hopping" : "";
+          return `<span class="race-token${hopClass}" style="background:${p.color};" title="${escapeHtml(p.nickname)}">${escapeHtml(p.nickname.slice(0, 4))}</span>`;
+        })
+        .join("");
+      div.innerHTML = `
+        <div class="race-tile-head">
+          <span>${tile.index === 0 ? "起點" : tile.index}</span>
+          <span>${ICON_MAP[tile.type] || ""}</span>
+        </div>
+        <div class="race-tokens">${tokens}</div>
+      `;
+      boardEl.appendChild(div);
+    });
+  }
+
+  async function playMoveAnimation(data) {
+    const race = data.race;
+    const mv = race.last_move;
+    if (!mv || !mv.moves || !mv.moves.length) return;
+
+    raceAnim.busy = true;
+    raceAnim.lastSeq = mv.seq;
+
+    // Ensure Race board stays visible (even if this move just reached Finish!)
+    viewEmpty.classList.add("hidden");
+    viewLobby.classList.add("hidden");
+    viewRound.classList.add("hidden");
+    viewLeaderboard.classList.add("hidden");
+    viewFinished.classList.add("hidden");
+    viewRace.classList.remove("hidden");
+
+    // Hide popups while dice/hopping plays out so nothing spoils early
+    $("race-question-panel").classList.add("hidden");
+    $("race-draw-panel").classList.add("hidden");
+    $("race-reveal-panel").classList.add("hidden");
+
+    // Build initial displayPos map using from_pos for every moved player
+    const displayPos = {};
+    (race.players || []).forEach((p) => {
+      displayPos[p.player_id] = p.position;
+    });
+    mv.moves.forEach((m) => {
+      displayPos[m.player_id] = m.from_pos;
+    });
+    raceAnim.displayPos = displayPos;
+    renderBoardTiles(race, displayPos, new Set(), new Set());
+
+    const DICE_FACES = ["🎲", "⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
+
+    try {
+      // 1. Dice spinner overlay (1.0s spin + 0.6s bold result hold)
+      if (mv.kind === "dice" && mv.roll >= 1 && mv.roll <= 6) {
+        const overlay = $("race-dice-overlay");
+        const faceEl = $("dice-overlay-face");
+        const labelEl = $("dice-overlay-label");
+        $("dice-overlay-actor").textContent = `${mv.actor_name || "玩家"} 正在擲骰子…`;
+        overlay.classList.remove("hidden");
+        faceEl.className = "dice-big-face spinning";
+        labelEl.textContent = "轉動中…";
+
+        const spinSteps = 13; // ~1.0s
+        for (let i = 0; i < spinSteps; i++) {
+          const rf = 1 + Math.floor(Math.random() * 6);
+          faceEl.textContent = DICE_FACES[rf];
+          await sleep(75);
+        }
+
+        faceEl.className = "dice-big-face settled";
+        faceEl.textContent = DICE_FACES[mv.roll];
+        labelEl.textContent = `🎲 擲出 ${mv.roll} 點！`;
+        $("race-dice-box").textContent = `${DICE_FACES[mv.roll]} ${mv.roll}`;
+        await sleep(650);
+        overlay.classList.add("hidden");
+      }
+
+      // 2. Step-by-step hopping (or swap highlight)
+      if (mv.is_swap) {
+        const fromSet = new Set(mv.moves.map((m) => m.from_pos));
+        const ids = new Set(mv.moves.map((m) => m.player_id));
+        renderBoardTiles(race, displayPos, fromSet, ids);
+        await sleep(650);
+        mv.moves.forEach((m) => {
+          displayPos[m.player_id] = m.to_pos;
+        });
+        const toSet = new Set(mv.moves.map((m) => m.to_pos));
+        renderBoardTiles(race, displayPos, toSet, ids);
+        await sleep(600);
+      } else {
+        let movedAny = true;
+        while (movedAny) {
+          movedAny = false;
+          const hopIds = new Set();
+          const hlTiles = new Set();
+          mv.moves.forEach((m) => {
+            const cur = displayPos[m.player_id];
+            if (cur !== m.to_pos) {
+              const step = m.to_pos > cur ? 1 : -1;
+              displayPos[m.player_id] = cur + step;
+              hopIds.add(m.player_id);
+              hlTiles.add(cur + step);
+              movedAny = true;
+            }
+          });
+          if (movedAny) {
+            renderBoardTiles(race, displayPos, hlTiles, hopIds);
+            await sleep(330);
+          }
+        }
+        await sleep(150);
+      }
+      // Notify backend immediately that Host animation is complete
+      await notifyMoveDone(mv.seq);
+    } finally {
+      raceAnim.busy = false;
+      raceAnim.displayPos = null;
+      await pollState();
+    }
+  }
+
   function renderRaceBoard(race) {
     const DICE_FACES = ["🎲", "⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
     const diceBox = $("race-dice-box");
     const rollNum = race.last_roll || 0;
     diceBox.textContent = rollNum >= 1 && rollNum <= 6 ? `${DICE_FACES[rollNum]} ${rollNum}` : "🎲";
 
-    const evTs = race.last_event ? race.last_event.ts : null;
-    if (evTs && evTs !== lastDiceEventTs) {
-      lastDiceEventTs = evTs;
-      diceBox.classList.remove("pop");
-      void diceBox.offsetWidth;
-      diceBox.classList.add("pop");
-    }
-
     const curP = race.current_turn_player;
     if (curP) {
       const dot = `<span class="color-dot" style="background:${curP.color};"></span>`;
-      if (race.phase === "question") {
+      if (race.phase === "moving") {
+        $("race-turn-title").innerHTML = `${dot} ${escapeHtml(curP.nickname)} 棋子移動中…`;
+        $("race-turn-sub").textContent = "等待移動動畫完成！";
+      } else if (race.phase === "question") {
         $("race-turn-title").innerHTML = `${dot} ${escapeHtml(curP.nickname)} 問題格作答中！`;
-        $("race-turn-sub").textContent = "答對獎勵前進 1 格，答錯或超時倒退 2 格！";
+        $("race-turn-sub").textContent = "答對安全過關，答錯或超時抽取🍀機會卡！";
+      } else if (race.phase === "waiting_draw_card") {
+        const isFate = race.pending_card_kind === "fate";
+        $("race-turn-title").innerHTML = `${dot} ${escapeHtml(curP.nickname)} 準備抽取${isFate ? "⚡ 命運卡" : "🍀 機會卡"}！`;
+        $("race-turn-sub").textContent = "僅限當事玩家在手機上按下抽卡按鈕！";
+      } else if (race.phase === "card_reveal") {
+        $("race-turn-title").innerHTML = `${dot} 卡片揭曉！等待主持人確認執行`;
+        $("race-turn-sub").textContent = "按下「確認並執行效果」後才會套用卡片位移！";
       } else {
         $("race-turn-title").innerHTML = `${dot} 輪到 ${escapeHtml(curP.nickname)} 擲骰子！`;
         $("race-turn-sub").textContent = `目前位置：第 ${curP.position} / ${race.finish_tile} 格`;
@@ -174,14 +361,18 @@
     }
 
     $("btn-race-host-roll").disabled = race.phase !== "awaiting_roll";
+    $("race-finish-legend").textContent = `🏁 ${race.finish_tile} 終點`;
 
     // Event banner
     const evCard = $("race-event-card");
-    if (race.last_event) {
+    if (race.last_event && race.phase !== "card_reveal") {
       const ev = race.last_event;
       evCard.className = "race-event-card";
-      if (ev.type === "chance") evCard.classList.add("ev-chance");
-      else if (ev.type === "question_result") {
+      if (ev.type === "fate") {
+        evCard.classList.add("ev-fate");
+      } else if (ev.type === "chance") {
+        evCard.classList.add(ev.card_effect === "stay" ? "ev-chance-safe" : "ev-chance-penalty");
+      } else if (ev.type === "question_result") {
         evCard.classList.add(ev.is_correct ? "ev-correct" : "ev-wrong");
       }
       $("race-event-title").textContent = ev.title || "";
@@ -195,6 +386,60 @@
       evCard.classList.remove("hidden");
     } else {
       evCard.classList.add("hidden");
+    }
+
+    // Phase A: Waiting for active player to draw on phone (no Host draw button)
+    const drawPanel = $("race-draw-panel");
+    if (race.phase === "waiting_draw_card") {
+      const isFate = race.pending_card_kind === "fate";
+      const pName = curP ? curP.nickname : "玩家";
+      drawPanel.className = `card-stage-panel ${isFate ? "stage-fate" : "stage-chance-penalty"}`;
+      $("race-draw-title").textContent = isFate
+        ? `⚡ ${pName} 踩到命運格！`
+        : `🍀 ${pName} 答錯了！進入機會卡輪盤`;
+      $("race-draw-sub").textContent = `⏳ 等待 ${pName} 在手機按下抽卡…`;
+      drawPanel.classList.remove("hidden");
+    } else {
+      drawPanel.classList.add("hidden");
+    }
+
+    // Phase B & C: Card flip (0.8s) + Reveal + Host Confirm button
+    const revealPanel = $("race-reveal-panel");
+    if (race.phase === "card_reveal" && race.pending_card) {
+      const card = race.pending_card;
+      const isFate = card.card_kind === "fate";
+      const styleClass = isFate
+        ? "stage-fate"
+        : card.effect === "stay"
+          ? "stage-chance-safe"
+          : "stage-chance-penalty";
+      revealPanel.className = `card-stage-panel ${styleClass}`;
+      revealPanel.classList.remove("hidden");
+
+      if (card.drawn_ts !== cardFlip.lastDrawnTs) {
+        cardFlip.lastDrawnTs = card.drawn_ts;
+        cardFlip.shuffling = true;
+        if (cardFlip.timer) clearTimeout(cardFlip.timer);
+        cardFlip.timer = setTimeout(() => {
+          cardFlip.shuffling = false;
+          if (latestPollData) renderState(latestPollData);
+        }, 800);
+      }
+
+      $("race-reveal-shuffling").classList.toggle("hidden", !cardFlip.shuffling);
+      $("race-reveal-content").classList.toggle("hidden", cardFlip.shuffling);
+
+      if (!cardFlip.shuffling) {
+        $("race-reveal-badge").textContent = isFate
+          ? `⚡ 命運降臨（${card.drawer_name}）`
+          : card.effect === "stay"
+            ? `🍀 奇蹟逃生！機會卡（${card.drawer_name}）`
+            : `🍀 答錯！機會卡（${card.drawer_name}）`;
+        $("race-reveal-title").textContent = card.title;
+        $("race-reveal-desc").textContent = card.desc;
+      }
+    } else {
+      revealPanel.classList.add("hidden");
     }
 
     // Active question panel
@@ -225,34 +470,12 @@
       qPanel.classList.add("hidden");
     }
 
-    // 31-tile board (0..30)
-    const byPos = {};
-    (race.players || []).forEach((p) => {
-      if (!byPos[p.position]) byPos[p.position] = [];
-      byPos[p.position].push(p);
-    });
-
-    const boardEl = $("race-board");
-    boardEl.innerHTML = "";
-    const ICON_MAP = { start: "🚩", finish: "🏁", question: "❓", chance: "🃏", normal: "" };
-    (race.board || []).forEach((tile) => {
-      const div = document.createElement("div");
-      div.className = `race-tile tile-${tile.type}`;
-      const tokens = (byPos[tile.index] || [])
-        .map(
-          (p) =>
-            `<span class="race-token" style="background:${p.color};" title="${escapeHtml(p.nickname)}">${escapeHtml(p.nickname.slice(0, 4))}</span>`
-        )
-        .join("");
-      div.innerHTML = `
-        <div class="race-tile-head">
-          <span>${tile.index === 0 ? "起點" : tile.index}</span>
-          <span>${ICON_MAP[tile.type] || ""}</span>
-        </div>
-        <div class="race-tokens">${tokens}</div>
-      `;
-      boardEl.appendChild(div);
-    });
+    // Render board tiles
+    const hlSet = new Set();
+    if (race.last_event && typeof race.last_event.moved_tile === "number") {
+      hlSet.add(race.last_event.moved_tile);
+    }
+    renderBoardTiles(race, null, hlSet, null);
 
     // Turn order strip
     const strip = $("race-turn-strip");
@@ -367,12 +590,19 @@
   }
 
   function renderState(data) {
+    latestPollData = data;
     if (typeof data.audio_muted === "boolean") {
       updateMuteButton(data.audio_muted);
     }
 
+    if (raceAnim.busy) {
+      return;
+    }
+
     if (!data.has_session) {
       currentSessionId = null;
+      raceAnim.sessionId = null;
+      raceAnim.lastSeq = null;
       sessionBadge.textContent = "尚無進行中場次";
       viewEmpty.classList.remove("hidden");
       viewLobby.classList.add("hidden");
@@ -386,6 +616,26 @@
     const s = data.session;
     const isRace = s.game_mode === "race";
     currentSessionId = s.id;
+
+    // Trigger step-by-step dice/card animation BEFORE revealing next panel or finish screen
+    if (isRace && data.race && data.race.started) {
+      if (raceAnim.sessionId !== s.id) {
+        raceAnim.sessionId = s.id;
+        // If Host opened/refreshed mid-move, still play animation & send move-done!
+        if (data.race.phase === "moving" && data.race.last_move) {
+          raceAnim.lastSeq = (data.race.move_seq || 1) - 1;
+        } else {
+          raceAnim.lastSeq = data.race.move_seq || 0;
+        }
+      }
+      if (
+        data.race.last_move &&
+        (data.race.move_seq || 0) > (raceAnim.lastSeq || 0)
+      ) {
+        playMoveAnimation(data);
+        return;
+      }
+    }
     const modeLabel = isRace ? "🎲 衝刺大富翁" : "⚡ 經典搶答";
     sessionBadge.textContent = `場次 ${s.id}｜${modeLabel}｜${s.status.toUpperCase()}`;
 
@@ -400,7 +650,7 @@
       $("lobby-mode-badge").textContent = modeLabel;
       $("lobby-category").textContent = s.category === "all" ? "全部題庫" : s.category;
       $("lobby-rounds-label").innerHTML = isRace
-        ? `終點 <strong>30</strong> 格`
+        ? `終點 <strong>${s.total_rounds}</strong> 格`
         : `共 <strong>${s.total_rounds}</strong> 題`;
       $("lobby-duration").textContent = s.round_duration;
       $("lobby-player-count").textContent = data.total_players;
@@ -504,7 +754,7 @@
           li.className = "lb-item";
           li.innerHTML = `
             <span><span class="lb-rank">#${p.rank}</span><span class="color-dot" style="background:${p.color};margin-right:8px;"></span>${escapeHtml(p.nickname)}</span>
-            <span class="lb-score">第 ${p.position} / 30 格</span>
+            <span class="lb-score">第 ${p.position} / ${data.race.finish_tile} 格</span>
           `;
           finalUl.appendChild(li);
         });
@@ -540,11 +790,13 @@
   selMode.addEventListener("change", () => {
     const isRace = selMode.value === "race";
     groupCount.classList.toggle("hidden", isRace);
+    groupBoardLength.classList.toggle("hidden", !isRace);
     selDuration.value = isRace ? "20" : "10";
   });
   $("btn-race-host-roll").addEventListener("click", raceHostRoll);
   $("btn-race-skip").addEventListener("click", raceSkipTurn);
   $("btn-race-end").addEventListener("click", raceEndGame);
+  $("btn-host-confirm-card").addEventListener("click", raceHostConfirmCard);
   $("btn-toggle-new").addEventListener("click", () => {
     newSessionPanel.classList.toggle("hidden");
   });

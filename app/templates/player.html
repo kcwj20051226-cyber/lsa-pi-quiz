@@ -79,6 +79,12 @@
         <span id="pr-rank-badge" class="badge">第 1 名</span>
       </div>
 
+      <!-- Moving Phase: Synchronized with Host Dice & Hopping Animation -->
+      <div id="pr-moving" class="result-banner result-wait hidden" style="margin: 16px 0;">
+        <h3>🎲 角色移動中，請看大螢幕…</h3>
+        <p class="muted" style="margin-top: 6px;">等大螢幕棋子移動完成後，手機畫面會自動更新！</p>
+      </div>
+
       <!-- My Turn: Roll Dice -->
       <div id="pr-my-roll" class="hidden" style="text-align: center; margin: 16px 0;">
         <h2 style="color: #4ade80; margin-bottom: 14px;">🎯 輪到你了！</h2>
@@ -96,6 +102,26 @@
         </div>
         <div id="pr-q-text" style="font-size: 1.15rem; font-weight: 700; margin-bottom: 14px;"></div>
         <div id="pr-q-options" class="options-grid"></div>
+      </div>
+
+      <!-- My Turn: Draw Fate / Chance Card (Phase A) -->
+      <div id="pr-my-draw" class="hidden" style="text-align: center; margin: 16px 0;">
+        <h2 id="pr-draw-heading" style="margin-bottom: 12px;">⚡ 輪到你抽卡！</h2>
+        <button id="btn-player-draw" class="btn btn-draw-fate btn-block">🎴 抽取命運卡</button>
+      </div>
+
+      <!-- All Players: Card Flip & Reveal (Phase B & C) -->
+      <div id="pr-card-reveal" class="card-stage-panel hidden" style="margin-top: 10px;">
+        <div id="pr-card-shuffling" class="hidden">
+          <div class="card-shuffling">🎴</div>
+          <div style="font-size: 1.15rem; font-weight: 800;">卡片洗牌翻開中…</div>
+        </div>
+        <div id="pr-card-content" class="hidden">
+          <div id="pr-card-badge" class="badge">⚡ 命運降臨</div>
+          <div id="pr-card-title" class="card-reveal-title" style="font-size: 1.35rem;"></div>
+          <div id="pr-card-desc" class="card-reveal-desc" style="font-size: 1rem;"></div>
+          <div class="muted" style="font-weight: 700;">⏳ 等待主持人確認執行…</div>
+        </div>
       </div>
 
       <!-- Waiting for Another Player -->

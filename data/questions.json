@@ -1,132 +1,392 @@
 [
   {
-    "id": "lsa_001",
-    "category": "Linux",
-    "question": "在 systemd 中，哪個指令用來查詢特定服務的系統日誌？",
+    "id": "linux_001",
+    "category": "Linux基本指令",
+    "question": "在 Linux 中，輸入 `man ls` 查看指令手冊時，按下哪個按鍵可以離開手冊？",
     "options": [
-      "systemctl log",
-      "journalctl -u",
-      "dmesg -u",
-      "cat /var/log/unit"
-    ],
-    "answer": 2,
-    "explanation": "journalctl -u <service> 可專門過濾並檢視指定 systemd unit 的日誌。"
-  },
-  {
-    "id": "lsa_002",
-    "category": "Linux",
-    "question": "在 Linux 中，哪個指令可以顯示目前所在的工作目錄完整路徑？",
-    "options": [
-      "ls",
-      "pwd",
-      "cd",
-      "whoami"
-    ],
-    "answer": 2,
-    "explanation": "pwd（Print Working Directory）會印出目前工作目錄的絕對路徑。"
-  },
-  {
-    "id": "lsa_003",
-    "category": "Linux",
-    "question": "使用 ufw 防火牆時，哪個指令可以開放 HTTP 的 80 Port？",
-    "options": [
-      "sudo ufw open 80",
-      "sudo ufw enable 80/tcp",
-      "sudo ufw allow 80/tcp",
-      "sudo ufw permit http"
-    ],
-    "answer": 3,
-    "explanation": "ufw 使用 allow 來放行連接埠，例如 sudo ufw allow 80/tcp。"
-  },
-  {
-    "id": "lsa_004",
-    "category": "Linux",
-    "question": "在 systemd 服務設定檔中，哪個參數用來限制服務的最大記憶體用量？",
-    "options": [
-      "MaxRAM=300M",
-      "MemoryMax=300M",
-      "LimitMem=300M",
-      "RamQuota=300M"
-    ],
-    "answer": 2,
-    "explanation": "systemd cgroups v2 使用 MemoryMax= 來設定服務可使用的記憶體上限。"
-  },
-  {
-    "id": "lsa_005",
-    "category": "Linux",
-    "question": "哪個指令可以強制終止一個無回應的行程（傳送 SIGKILL 訊號）？",
-    "options": [
-      "kill -9 <PID>",
-      "kill -1 <PID>",
-      "stop -f <PID>",
-      "halt <PID>"
+      "q",
+      "Esc",
+      "x",
+      "Enter"
     ],
     "answer": 1,
-    "explanation": "訊號 9（SIGKILL）會由核心立即強制終止行程，無法被程式攔截。"
+    "explanation": "在 man 手冊分頁介面中，按空白鍵可翻下一頁，按 q 即可離開手冊。"
   },
   {
-    "id": "gen_001",
-    "category": "綜合常識",
-    "question": "Raspberry Pi 3 Model B 的內建記憶體（RAM）容量是多少？",
+    "id": "linux_002",
+    "category": "Linux基本指令",
+    "question": "使用 `whereis` 查詢指令位置時，若只想尋找「執行檔（binary）」，應加上哪個選項？",
     "options": [
-      "512 MB",
-      "1 GB",
-      "2 GB",
-      "4 GB"
-    ],
-    "answer": 2,
-    "explanation": "Raspberry Pi 3 Model B 配備 1GB LPDDR2 RAM，因此適合使用無桌面的 OS Lite。"
-  },
-  {
-    "id": "gen_002",
-    "category": "綜合常識",
-    "question": "HTTP 通訊協定預設使用的 TCP 連接埠（Port）是哪一個？",
-    "options": [
-      "22",
-      "53",
-      "80",
-      "443"
-    ],
-    "answer": 3,
-    "explanation": "HTTP 預設使用 80 Port，HTTPS 為 443，SSH 為 22，DNS 為 53。"
-  },
-  {
-    "id": "gen_003",
-    "category": "綜合常識",
-    "question": "下列哪個 IP 位址屬於區域網路專用的私有 IP（Private IP）？",
-    "options": [
-      "8.8.8.8",
-      "1.1.1.1",
-      "192.168.4.1",
-      "140.112.8.116"
-    ],
-    "answer": 3,
-    "explanation": "192.168.0.0/16 是 RFC 1918 定義的私有 IP 網段，常用於區域網路與熱點。"
-  },
-  {
-    "id": "gen_004",
-    "category": "綜合常識",
-    "question": "在網路連線中，負責自動分配 IP 位址給連上 Wi-Fi 裝置的協定是什麼？",
-    "options": [
-      "DHCP",
-      "SSH",
-      "SMTP",
-      "FTP"
+      "-b",
+      "-m",
+      "-s",
+      "-f"
     ],
     "answer": 1,
-    "explanation": "DHCP（Dynamic Host Configuration Protocol）負責自動派發 IP、子網路遮罩與閘道設定。"
+    "explanation": "whereis -b 只尋找執行檔（binary）；-m 找 man 手冊頁；-s 找原始碼。"
   },
   {
-    "id": "gen_005",
-    "category": "綜合常識",
-    "question": "SQLite 資料庫的資料通常是儲存在哪裡？",
+    "id": "linux_003",
+    "category": "Linux基本指令",
+    "question": "使用 `stat` 查看檔案資訊時，哪個時間戳記會在「檔案權限或屬性被更改」時更新？",
     "options": [
-      "獨立的雲端資料庫伺服器",
-      "本機磁碟上的單一檔案",
-      "只存在瀏覽器的 Cookie 中",
-      "只存在 CPU 快取中"
+      "atime (Access)",
+      "mtime (Modify)",
+      "ctime (Change)",
+      "btime (Birth)"
+    ],
+    "answer": 3,
+    "explanation": "ctime（Change time）會在檔案狀態（如權限、擁有者等屬性）改變時更新；mtime 則是內容變更時更新。"
+  },
+  {
+    "id": "linux_004",
+    "category": "Linux基本指令",
+    "question": "想快速切換回「上一個工作目錄」，應該輸入哪個 `cd` 指令？",
+    "options": [
+      "cd ..",
+      "cd ~",
+      "cd .",
+      "cd -"
+    ],
+    "answer": 4,
+    "explanation": "cd - 會切換回上一個工作目錄；cd .. 是父目錄；cd ~ 是目前使用者的家目錄。"
+  },
+  {
+    "id": "linux_005",
+    "category": "Linux基本指令",
+    "question": "執行 `ls` 指令時，若想看到以 `.` 開頭的隱藏檔案，應加上哪個選項？",
+    "options": [
+      "-l",
+      "-a",
+      "-i",
+      "-S"
     ],
     "answer": 2,
-    "explanation": "SQLite 是無伺服器的嵌入式資料庫，整個資料庫就存放在本機單一檔案中。"
+    "explanation": "ls -a（all）會顯示包含以 . 開頭的隱藏檔案在內的所有項目。"
+  },
+  {
+    "id": "linux_006",
+    "category": "Linux基本指令",
+    "question": "執行 `touch -c test.txt` 時，加上 `-c` 選項代表什麼意思？",
+    "options": [
+      "強制建立新檔案",
+      "只更新讀取時間",
+      "檔案不存在時不要建立",
+      "清除檔案內容"
+    ],
+    "answer": 3,
+    "explanation": "touch 預設在檔案不存在時會建立空檔，加上 -c（--no-create）則表示檔案不存在時不要建立。"
+  },
+  {
+    "id": "linux_007",
+    "category": "Linux基本指令",
+    "question": "在 `vim` 的指令列模式中，若想「放棄所有未儲存的修改並強制離開」，應輸入什麼？",
+    "options": [
+      ":wq",
+      ":x",
+      ":exit",
+      ":q!"
+    ],
+    "answer": 4,
+    "explanation": ":q! 表示放棄未儲存的修改並強制離開；:wq 則是儲存並離開。"
+  },
+  {
+    "id": "linux_008",
+    "category": "Linux基本指令",
+    "question": "複製資料夾時，`cp` 指令需要加上哪個選項才能遞迴複製目錄內的所有內容？",
+    "options": [
+      "-r",
+      "-p",
+      "-f",
+      "-i"
+    ],
+    "answer": 1,
+    "explanation": "cp -r（recursive）會遞迴複製整個資料夾與其中的所有檔案和子目錄。"
+  },
+  {
+    "id": "linux_009",
+    "category": "Linux基本指令",
+    "question": "關於 `cp` 複製檔案與 `ln` 建立 Hard Link 的差別，下列敘述何者正確？",
+    "options": [
+      "cp 會共用同一個 inode",
+      "ln 建立的兩個檔名指向同一個 inode",
+      "兩者完全相同",
+      "ln 只能用於目錄"
+    ],
+    "answer": 2,
+    "explanation": "cp 會複製出各自獨立的兩份檔案；Hard Link（ln）則是建立另一個檔名指向同一個 inode 共用同一份資料。"
+  },
+  {
+    "id": "linux_010",
+    "category": "Linux基本指令",
+    "question": "若想從檔案的「最後一行開始，反向輸出到第一行」，應該使用哪個指令？",
+    "options": [
+      "cat -r",
+      "rev",
+      "tac",
+      "tail"
+    ],
+    "answer": 3,
+    "explanation": "tac 就是反過來的 cat，會從最後一行開始反向輸出到第一行。"
+  },
+  {
+    "id": "linux_011",
+    "category": "Linux基本指令",
+    "question": "檢視日誌檔時，哪個指令可以「持續即時監控檔案末尾的新增內容」？",
+    "options": [
+      "tail -f",
+      "head -f",
+      "cat -f",
+      "more -f"
+    ],
+    "answer": 1,
+    "explanation": "tail -f（follow）會持續追蹤檔案末尾的新增內容，常用於即時監控日誌檔。"
+  },
+  {
+    "id": "linux_012",
+    "category": "Linux基本指令",
+    "question": "使用 `grep` 搜尋文字時，若想「反向匹配（只顯示不包含關鍵字的行）」，應加上哪個選項？",
+    "options": [
+      "-i",
+      "-n",
+      "-c",
+      "-v"
+    ],
+    "answer": 4,
+    "explanation": "grep -v（invert-match）會排除符合關鍵字的行，只顯示不包含該關鍵字的內容。"
+  },
+  {
+    "id": "linux_013",
+    "category": "Linux基本指令",
+    "question": "`tee` 預設會覆蓋目標檔案，若想改為「附加到檔案末尾」，應加上哪個選項？",
+    "options": [
+      "-i",
+      "-a",
+      "-r",
+      "-p"
+    ],
+    "answer": 2,
+    "explanation": "tee -a（append）會保留原檔案內容，把輸出附加到檔案末尾而不覆蓋。"
+  },
+  {
+    "id": "linux_014",
+    "category": "Linux基本指令",
+    "question": "使用 `sed 's/apple/orange/g' data.txt` 時，最後的 `g` 代表什麼意思？",
+    "options": [
+      "忽略大小寫",
+      "直接覆蓋原檔",
+      "替換每一行中所有符合的項目",
+      "只替換第一行"
+    ],
+    "answer": 3,
+    "explanation": "g（global）表示替換每一行中所有符合項目；沒有 g 時每行只會替換第一個符合項目。"
+  },
+  {
+    "id": "linux_015",
+    "category": "Linux基本指令",
+    "question": "在 Linux 數字權限表示法中，`chmod 755` 對應的權限字串為何？",
+    "options": [
+      "rwxr-xr-x",
+      "rwxrwxr-x",
+      "rw-r--r--",
+      "r-xr-xr-x"
+    ],
+    "answer": 1,
+    "explanation": "r=4、w=2、x=1；7=4+2+1（rwx），5=4+1（r-x），所以 755 對應 rwxr-xr-x。"
+  },
+  {
+    "id": "linux_016",
+    "category": "Linux基本指令",
+    "question": "若想一次將檔案擁有者改為 `jerry`、群組改為 `mygroup`，應使用哪個指令？",
+    "options": [
+      "chmod jerry:mygroup file",
+      "chgrp jerry:mygroup file",
+      "usermod jerry:mygroup file",
+      "chown jerry:mygroup file"
+    ],
+    "answer": 4,
+    "explanation": "chown（Change Owner）可使用 user:group 語法同時修改檔案擁有者與所屬群組。"
+  },
+  {
+    "id": "linux_017",
+    "category": "Linux基本指令",
+    "question": "下列哪個指令可以「列出目前使用者被允許透過 `sudo` 執行的指令」？",
+    "options": [
+      "sudo -i",
+      "sudo -l",
+      "sudo -u",
+      "sudo -s"
+    ],
+    "answer": 2,
+    "explanation": "sudo -l（list）可列出目前使用者在 sudo 安全政策下被允許執行的指令清單。"
+  },
+  {
+    "id": "linux_018",
+    "category": "Linux基本指令",
+    "question": "`whoami` 用來顯示目前的有效使用者名稱，它等同於下列哪個 `id` 指令？",
+    "options": [
+      "id -g",
+      "id -Gn",
+      "id -un",
+      "id -u"
+    ],
+    "answer": 3,
+    "explanation": "id -u 取得有效使用者 ID，加上 -n 轉成名稱，因此 id -un 與 whoami 結果相同。"
+  },
+  {
+    "id": "linux_019",
+    "category": "Linux基本指令",
+    "question": "`/tmp` 目錄權限為 `drwxrwxrwt`，最後的 `t`（Sticky bit）有什麼保護作用？",
+    "options": [
+      "執行時取得 root 權限",
+      "只有 root 可以寫入",
+      "目錄內檔案無法被讀取",
+      "一般使用者只能刪除或重命名自己擁有的檔案"
+    ],
+    "answer": 4,
+    "explanation": "共享目錄設定 Sticky bit（t）後，一般使用者原則上只能刪除或重命名自己擁有的檔案，避免誤刪他人檔案。"
+  },
+  {
+    "id": "linux_020",
+    "category": "Linux基本指令",
+    "question": "在 Bash 中，輸入哪個快速指令可以直接「重新執行上一條指令」？",
+    "options": [
+      "!!",
+      "!1",
+      "!-2",
+      "$?"
+    ],
+    "answer": 1,
+    "explanation": "!! 會展開並重新執行上一條指令；$? 則是查看上一條指令的結束狀態碼。"
+  },
+  {
+    "id": "linux_021",
+    "category": "Linux基本指令",
+    "question": "使用 `df` 查看磁碟空間時，加上哪個選項能以 KB/MB/GB 等人類易讀的格式顯示？",
+    "options": [
+      "-T",
+      "-a",
+      "-h",
+      "-m"
+    ],
+    "answer": 3,
+    "explanation": "df -h（human-readable）會自動換算成 KB/MB/GB 方便閱讀；-T 則是顯示檔案系統類型。"
+  },
+  {
+    "id": "linux_022",
+    "category": "Linux基本指令",
+    "question": "使用 `ps aux` 查看行程時，`STAT` 欄位顯示 `Z` 代表該行程處於什麼狀態？",
+    "options": [
+      "正在 CPU 執行中",
+      "可中斷的睡眠狀態",
+      "被訊號暫停",
+      "已結束但父行程尚未回收（殭屍狀態）"
+    ],
+    "answer": 4,
+    "explanation": "Z（Zombie）代表行程已經結束，但父行程尚未讀取並回收它的結束狀態。"
+  },
+  {
+    "id": "linux_023",
+    "category": "Linux基本指令",
+    "question": "若想查詢目前 Linux 的「核心版本（Kernel release）」，應使用哪個 `uname` 指令？",
+    "options": [
+      "uname -m",
+      "uname -r",
+      "uname -v",
+      "uname -n"
+    ],
+    "answer": 2,
+    "explanation": "uname -r 顯示核心版本（release）；-m 顯示硬體架構；-a 顯示全部資訊。"
+  },
+  {
+    "id": "linux_024",
+    "category": "Linux基本指令",
+    "question": "關於 `tar` 與 `gzip` 的分工，下列敘述何者正確？",
+    "options": [
+      "tar 負責封裝（不保證變小），gzip 負責壓縮",
+      "tar 負責壓縮，gzip 負責封裝",
+      "兩者都只負責壓縮",
+      ".tar.gz 只能用 unzip 解開"
+    ],
+    "answer": 1,
+    "explanation": "tar 負責將多個檔案與目錄封裝成單一 archive，gzip 才負責壓縮減少體積，兩者常搭配產生 .tar.gz。"
+  },
+  {
+    "id": "linux_025",
+    "category": "Linux基本指令",
+    "question": "在 Ubuntu/Debian 系統中，執行 `sudo apt update` 的主要功能是什麼？",
+    "options": [
+      "直接升級所有已安裝套件",
+      "移除不需要的舊套件",
+      "更新可用套件索引（不直接升級）",
+      "重新啟動系統核心"
+    ],
+    "answer": 3,
+    "explanation": "apt update 只從軟體來源更新可用套件索引，真正升級已安裝套件需接著執行 apt upgrade。"
+  },
+  {
+    "id": "linux_026",
+    "category": "Linux基本指令",
+    "question": "若想用「精簡格式（brief）」快速查看本機網路介面與 IP 位址，應使用哪個指令？",
+    "options": [
+      "ip route",
+      "ip -br address",
+      "ip neighbour",
+      "ip link del"
+    ],
+    "answer": 2,
+    "explanation": "ip -br address（brief）會以精簡的一行式表格列出各網路介面狀態與 IP 位址。"
+  },
+  {
+    "id": "linux_027",
+    "category": "Linux基本指令",
+    "question": "在 Shell 指令 `A && B` 中，`&&` 代表什麼執行邏輯？",
+    "options": [
+      "不論 A 成敗都執行 B",
+      "A 在背景執行同時跑 B",
+      "只有 A 成功（狀態碼 0）才執行 B",
+      "只有 A 失敗才執行 B"
+    ],
+    "answer": 3,
+    "explanation": "A && B 表示只有 A 執行成功（結束狀態碼為 0）才會接著執行 B；A || B 才是 A 失敗才執行 B。"
+  },
+  {
+    "id": "linux_028",
+    "category": "Linux基本指令",
+    "question": "想將指令的標準輸出（stdout）附加到既有檔案末尾而不清空原內容，應使用哪個符號？",
+    "options": [
+      ">>",
+      ">",
+      "<",
+      "2>"
+    ],
+    "answer": 1,
+    "explanation": ">> 會將標準輸出附加到檔案結尾並保留原內容；> 則會先清空原檔案再覆寫。"
+  },
+  {
+    "id": "linux_029",
+    "category": "Linux基本指令",
+    "question": "在 Bash 中執行 `echo '$HOME'`（使用單引號），終端機會輸出什麼結果？",
+    "options": [
+      "使用者的家目錄路徑",
+      "字面上的 $HOME",
+      "空白字串",
+      "語法錯誤"
+    ],
+    "answer": 2,
+    "explanation": "單引號會保留裡面內容的字面值，不進行變數展開；雙引號才會展開 $HOME。"
+  },
+  {
+    "id": "linux_030",
+    "category": "Linux基本指令",
+    "question": "使用萬用字元 `ls file?.txt` 搜尋檔案時，下列哪個檔名「不會」被匹配到？",
+    "options": [
+      "file1.txt",
+      "fileA.txt",
+      "file_.txt",
+      "file10.txt"
+    ],
+    "answer": 4,
+    "explanation": "萬用字元 ? 只匹配「恰好一個」任意字元，file10.txt 中間有兩個字元（10），因此不會被匹配。"
   }
 ]

@@ -48,6 +48,13 @@
             <option value="3">3 題（快速測試）</option>
           </select>
         </div>
+        <div class="form-group hidden" id="group-board-length">
+          <label for="sel-board-length">賽道長度</label>
+          <select id="sel-board-length">
+            <option value="30" selected>🏁 30 格（標準完整版）</option>
+            <option value="15">⚡ 15 格（上台 Demo 快節奏版）</option>
+          </select>
+        </div>
         <div class="form-group">
           <label for="sel-duration">每題作答秒數</label>
           <select id="sel-duration">
@@ -141,11 +148,31 @@
           </div>
         </div>
 
-        <!-- Latest Event / Chance Card Banner -->
+        <!-- Latest Event / History Banner -->
         <div id="race-event-card" class="race-event-card hidden">
           <div id="race-event-title" style="font-size: 1.2rem; font-weight: 800;"></div>
           <div id="race-event-detail" style="margin-top: 4px;"></div>
           <div id="race-event-exp" class="muted" style="margin-top: 6px; font-size: 0.9rem;"></div>
+        </div>
+
+        <!-- Phase A: Waiting for Active Player to Draw Fate / Chance Card on Phone -->
+        <div id="race-draw-panel" class="card-stage-panel hidden">
+          <div id="race-draw-title" class="card-reveal-title">⚡ 命運降臨！</div>
+          <div id="race-draw-sub" class="card-reveal-desc" style="margin-bottom: 0;">⏳ 等待玩家在手機按下抽卡…</div>
+        </div>
+
+        <!-- Phase B & C: Card Flip Animation + Reveal + Host Confirm -->
+        <div id="race-reveal-panel" class="card-stage-panel hidden">
+          <div id="race-reveal-shuffling" class="hidden">
+            <div class="card-shuffling">🎴</div>
+            <div style="font-size: 1.3rem; font-weight: 800;">卡片洗牌翻開中…</div>
+          </div>
+          <div id="race-reveal-content" class="hidden">
+            <div id="race-reveal-badge" class="badge" style="font-size: 1rem;">⚡ 命運降臨</div>
+            <div id="race-reveal-title" class="card-reveal-title"></div>
+            <div id="race-reveal-desc" class="card-reveal-desc"></div>
+            <button id="btn-host-confirm-card" class="btn btn-success btn-lg">✅ 確認並執行效果</button>
+          </div>
         </div>
 
         <!-- Active Question Challenge Panel -->
@@ -165,9 +192,10 @@
           <div>
             <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; font-size: 0.85rem;">
               <span class="badge">🚩 0 起點</span>
-              <span class="badge" style="background:#1d4ed8;">❓ 問題格（對+1／錯-2）</span>
-              <span class="badge" style="background:#7e22ce;">🃏 命運／機會格</span>
-              <span class="badge" style="background:#b45309;">🏁 30 終點</span>
+              <span class="badge" style="background:#162238; border:1px solid rgba(255,255,255,0.2);">⬜ 空白安全格</span>
+              <span class="badge" style="background:#1d4ed8;">❓ 問題格（答對過關｜答錯抽🍀機會卡）</span>
+              <span class="badge" style="background:#7e22ce;">⚡ 命運格</span>
+              <span id="race-finish-legend" class="badge" style="background:#b45309;">🏁 30 終點</span>
             </div>
             <div id="race-board" class="race-board"></div>
           </div>
@@ -204,6 +232,15 @@
       </div>
     </section>
   </main>
+
+  <!-- Dice Spinner Overlay (Phase 5B.3) -->
+  <div id="race-dice-overlay" class="dice-overlay hidden">
+    <div class="dice-stage">
+      <div id="dice-overlay-actor" class="muted" style="font-size: 1.1rem; font-weight: 700; margin-bottom: 8px;"></div>
+      <div id="dice-overlay-face" class="dice-big-face">🎲</div>
+      <div id="dice-overlay-label" class="dice-big-label">擲骰中…</div>
+    </div>
+  </div>
 
   <script src="/static/host.js?v={{ asset_version }}"></script>
 </body>
