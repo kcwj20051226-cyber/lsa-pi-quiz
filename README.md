@@ -1,8 +1,8 @@
-# LSA 知識搶答競技場（Linux Survival Quiz）
+# Pi-opoly（樹莓派知識大富翁）
 
 > 基於 Raspberry Pi 3 Model B 與 Linux 系統管理打造的**插電即用、純離線多人互動搶答與大富翁競技場**（NCNU Linux 系統管理實務期末專題）。
 
-<!-- TODO: 放入專題主視覺或實體 Raspberry Pi 3B 接上 3.5mm 喇叭運作實景照 -->
+![Raspberry Pi 3B 純離線實機運作照（僅接 5V 電源與 3.5mm 喇叭）](docs/images/01_hardware_setup.jpg)
 
 ---
 
@@ -26,8 +26,13 @@
    - 結合 Linux 知識測驗與 20 張充滿資訊系／Linux 梗的命運／機會卡，並搭配 **3.5mm 實體喇叭離線中文語音播報（`espeak-ng`）**。
    - 透過交換位置、全場降速、再骰一次等事件卡增加逆轉與節目效果，讓現場 Demo 與課堂複習更具互動性與趣味性。
 
-<!-- TODO: 放入主持人端「衝刺大富翁」大螢幕畫面截圖 -->
-<!-- TODO: 放入玩家手機端擲骰／答題／抽卡畫面截圖 -->
+#### 實機畫面展示
+
+![主持人端衝刺大富翁大螢幕畫面](docs/images/02_host_monopoly.jpg)
+
+<p align="center">
+  <img src="docs/images/03_player_mobile.jpg" width="320" alt="玩家手機端離線連線與抽取機會卡畫面">
+</p>
 
 ---
 
@@ -130,6 +135,8 @@ flowchart TD
   - **`Linux基本指令（簡單版）`**（20 題，`linux_easy_001`～`linux_easy_020`）：基礎指令名稱與功能對應，適合暖身或初學者快速同樂。
 - 系統提供 `/host/questions` 網頁題庫管理後台（支援 CRUD、UTF-8 BOM Excel CSV 範例下載與追加／覆蓋匯入），並提供 CLI 一鍵重設工具：`python -m app.db --reset-questions`。
 
+![題庫管理中心網頁後台與 CSV 批次匯入畫面](docs/images/05_question_admin.png)
+
 ### 4. 離線音訊架構與實戰避坑紀錄
 - **非同步佇列與防劇透設計**：[`app/audio.py`](app/audio.py) 實作單一執行緒安全的 `AudioQueueWorker`，統一排程 `.wav` 音效與 `espeak-ng` 語音（語音佇列積壓超過 3 筆時自動丟棄最舊訊息防延遲），絕不阻塞 HTTP 回應；經典搶答作答當下僅播中性 `lock.wav`，揭曉時才統一依全場結果播 `correct.wav` 或 `wrong.wav`。
 - **3.5mm 硬體音訊排錯**：Pi 3B 的 `card 0` 為 HDMI（未接螢幕會報錯），3.5mm 耳機孔為獨立的 `Headphones` 音效卡（`plughw:Headphones,0`）。實機排錯時透過將 `quizapp` 加入 `audio` 群組、將 `espeak-ng --stdout` 透過 Pipe 導向 `aplay -D plughw:Headphones,0 -q`，並執行 `amixer -c Headphones sset PCM 95% unmute && sudo alsactl store` 徹底解除預設靜音並持久化設定。
@@ -143,7 +150,7 @@ flowchart TD
 | **故障注入自動復原** | 對戰進行中於終端機執行 `sudo kill -9` 強制砍掉 Gunicorn 行程 | `systemd` 於 **2～3 秒內自動拉起服務**，網頁自動續接，SQLite 完整保留所有玩家分數與大富翁棋盤進度 |
 | **斷電冷啟動驗收** | 執行 `sudo poweroff` 斷電後重新插電，全程不輸入任何指令 | **60 秒內**自動廣播 `LSA-Quiz-Arena` 熱點，可立即開局並由 3.5mm 喇叭正常發聲 |
 
-<!-- TODO: 放入樹莓派實機 free -h / systemctl status / kill -9 自癒終端機截圖 -->
+![樹莓派 3B 實機 kill -9 自癒、free -h、ufw 與 quiz-backup.timer 驗證截圖](docs/images/04_lsa_terminal.jpg)
 
 ---
 
@@ -255,14 +262,13 @@ journalctl -u quiz-game.service -n 20 --no-pager
 
 ## Job Assignment
 
-| 組員姓名 / 學號 | 負責項目 | 貢獻比例 |
-|---|---|---|
-| `[請填入組員姓名]` | 系統架構、Raspberry Pi 離線熱點與 LSA 維運部署（`systemd` / Nginx / UFW / 自動備份 / ALSA 音訊） | `25%` |
-| `[請填入組員姓名]` | 後端 API、SQLite 持久化狀態機與大富翁規則實作 | `25%` |
-| `[請填入組員姓名]` | 前端主持人／玩家介面、骰子與逐格移動動畫、互動抽卡流程 | `25%` |
-| `[請填入組員姓名]` | 50 題庫編寫、20 張命運／機會卡企劃、實機壓測與文件撰寫 | `25%` |
-
-*(若為 5 人分組，請依實際分工增列第 5 位組員並調整貢獻比例。)*
+| 組員姓名 | 負責項目 |
+|---|---|
+| **陳昱維** | 前期企劃與討論、Raspberry Pi 離線熱點與 LSA 維運部署（`hostapd` / `dnsmasq` / Nginx / UFW / `systemd` / 定時備份）、3.5mm 音訊與離線中文語音（ALSA / `espeak-ng`）、後端 API 與 SQLite 狀態機、前端主持人／玩家介面與動畫、50 題庫與 20 張卡片企劃、實機壓測與故障自癒驗收 |
+| **陳少宇** | 前期企劃與討論、後端系統與資料庫 |
+| **卓進幸** | 前期企劃與討論、文件整理、簡報製作與現場發表 |
+| **陳傳盛** | 文件整理、簡報製作與現場發表 |
+| **蔡育儒** | 無 |
 
 ---
 
