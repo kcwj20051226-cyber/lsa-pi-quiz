@@ -262,13 +262,36 @@ journalctl -u quiz-game.service -n 20 --no-pager
 
 ## Job Assignment
 
-| 組員姓名 | 負責項目 |
-|---|---|
-| **陳昱維** | 前期企劃與討論、Raspberry Pi 離線熱點與 LSA 維運部署（`hostapd` / `dnsmasq` / Nginx / UFW / `systemd` / 定時備份）、3.5mm 音訊與離線中文語音（ALSA / `espeak-ng`）、後端 API 與 SQLite 狀態機、前端主持人／玩家介面與動畫、50 題庫與 20 張卡片企劃、實機壓測與故障自癒驗收 |
-| **陳少宇** | 前期企劃與討論、後端系統與資料庫 |
-| **卓進幸** | 前期企劃與討論、文件整理、簡報製作與現場發表 |
-| **陳傳盛** | 文件整理、簡報製作與現場發表 |
-| **蔡育儒** | 無 |
+<table>
+  <thead>
+    <tr>
+      <th align="left" width="120">組員姓名</th>
+      <th align="left">負責項目</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>陳昱維</strong></td>
+      <td>前期企劃與討論、Raspberry Pi 離線熱點與 LSA 維運部署（<code>hostapd</code> / <code>dnsmasq</code> / Nginx / UFW / <code>systemd</code> / 定時備份）、3.5mm 音訊與離線中文語音（ALSA / <code>espeak-ng</code>）、後端 API 與 SQLite 狀態機、前端主持人／玩家介面與動畫、50 題庫與 20 張卡片企劃、實機壓測與故障自癒驗收</td>
+    </tr>
+    <tr>
+      <td><strong>陳少宇</strong></td>
+      <td>前期企劃與討論、後端系統與資料庫</td>
+    </tr>
+    <tr>
+      <td><strong>卓進幸</strong></td>
+      <td>前期企劃與討論、文件整理、簡報製作與現場發表</td>
+    </tr>
+    <tr>
+      <td><strong>陳傳盛</strong></td>
+      <td>文件整理、簡報製作與現場發表</td>
+    </tr>
+    <tr>
+      <td><strong>蔡育儒</strong></td>
+      <td>無</td>
+    </tr>
+  </tbody>
+</table>
 
 ---
 
