@@ -276,15 +276,15 @@ journalctl -u quiz-game.service -n 20 --no-pager
     </tr>
     <tr>
       <td><strong>陳少宇</strong></td>
-      <td>前期企劃與討論、後端系統與資料庫</td>
+      <td>前期企劃與討論、簡報製作、遊戲試玩</td>
     </tr>
     <tr>
       <td><strong>卓進幸</strong></td>
-      <td>前期企劃與討論、文件整理、簡報製作與現場發表</td>
+      <td>前期企劃與討論、現場發表、遊戲試玩</td>
     </tr>
     <tr>
       <td><strong>陳傳盛</strong></td>
-      <td>文件整理、簡報製作與現場發表</td>
+      <td>現場發表、遊戲試玩</td>
     </tr>
     <tr>
       <td><strong>蔡育儒</strong></td>
